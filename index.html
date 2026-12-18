@@ -30,6 +30,7 @@ body.playing #cam,body.playing #fx{display:block}
 <canvas id="fx"></canvas>
 <canvas id="vm"></canvas>
 <div id="hurt"></div>
+<div id="scan"></div>
 <div id="shfx"></div>
 
 <style>
@@ -74,22 +75,27 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
     <h1>DIMENSIONAL<br><span>WAR AR</span>
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="28"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/></svg>
     </h1>
-    <p class="sub">Perang laser AR pakai kamera HP: tutup retakan dimensi dan basmi monsternya, atau latih bidikanmu. Main dengan HP mendatar.</p>
-    <p id="sens" class="sub" style="font-size:12px">Versi 6 · Sensor gerak: belum terbaca</p>
+    <p class="sub">Perang laser AR pakai kamera HP: basmi alien serangga di lantai rumahmu, tutup retakan dimensi, atau latih bidikanmu. Main dengan HP mendatar.</p>
+    <p id="sens" class="sub" style="font-size:12px">Versi 7 · Sensor gerak: belum terbaca</p>
   </div><div class="col">
     <label for="name">Nama kamu<input id="name" maxlength="12" placeholder="Pemain" autocomplete="nickname"></label>
     <div id="multi" style="display:none">
     <button id="bCreate" class="btn pri">Buat room</button>
     <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" aria-label="Kode room"><button id="bJoin" class="btn">Gabung</button></div>
     </div>
-    <button id="bDim" class="btn dim">Retakan Dimensi<small>Solo: tutup portal, lawan monster</small></button>
+    <div id="ePick" class="pick"><span>Pilih musuh</span>
+      <button class="chip on" data-e="bug" type="button">Alien serangga<small>Merayap di lantai</small></button>
+      <button class="chip" data-e="dim" type="button">Monster dimensi<small>Portal melayang</small></button>
+    </div>
+    <button id="bDim" class="btn dim">Mulai bertahan<small id="dimSub">Serangga 3D</small></button>
     <button id="bSolo" class="btn ghost">Latihan bidik orang (60 detik)</button>
     <p id="mStat" class="stat" role="status"></p>
     <details class="how"><summary>Cara main</summary><ol>
       <li>Pegang HP mendatar. Pojok kanan: TEMBAK dan Isi ulang. Pojok kiri: Perisai dan Ganti senjata.</li>
       <li>4 senjata: Pistol seimbang, SMG cepat tapi lemah (tahan TEMBAK), Shotgun sakit dari dekat, Sniper sangat sakit tapi lambat (tombol Zoom).</li>
       <li>Perisai menahan bola energi, jeda 12 detik, tapi kamu tidak bisa menembak saat perisai aktif.</li>
-      <li>Retakan Dimensi: pegang HP tegak lalu putar badan untuk mencari portal (lihat radar di kiri bawah). Tembak portal sampai tertutup, habisi monster sebelum mendekat, dan tangkis bola energi dengan perisai. Tembakan ke mata memberi kerusakan kritis.</li>
+      <li>Alien serangga: di Chrome Android yang mendukung AR, pindai lantai dulu. Serangga muncul minimal 3 meter darimu, merayap di lantai, dan bisa tertutup benda di depannya. Peludah menyemburkan bola asam: tangkis dengan perisai atau tembak bolanya.</li>
+      <li>Monster dimensi: pegang HP tegak lalu putar badan untuk mencari portal (lihat radar di kiri bawah). Tembak portal sampai tertutup, habisi monster sebelum mendekat, dan tangkis bola energi dengan perisai. Tembakan ke mata memberi kerusakan kritis.</li>
       <li>Latihan bidik: bidik teman atau foto orang, kumpulkan skor dalam 60 detik.</li>
       <li>Main di ruangan yang aman. Jangan berlari di tangga.</li>
     </ol></details>
@@ -203,6 +209,18 @@ body.shielded #bShield{border-color:var(--c);color:var(--c)}
 body.solo .en,body.solo #bShield,body.solo .score em,body.solo #sEn,body.dim .score em,body.dim #sEn{visibility:hidden}
 body.dim .en .bar i{background:#ff7a1e}
 body.dim #game{touch-action:none}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick>span{width:100%;font-size:14px;color:var(--mut)}
+.chip{flex:1;min-width:130px;font:inherit;font-weight:700;font-size:15px;text-align:left;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink);cursor:pointer}
+.chip small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
+.chip.on{border-color:#7dff4a;background:#132010}
+html.xr,body.xr{background:transparent!important}
+body.xr #cam,body.xr #vm,body.xr #bZoom{display:none!important}
+body.xr .screen:not(#game):not(#load){background:rgba(8,10,12,.9)}
+#scan{position:fixed;left:50%;top:calc(50% + 70px);transform:translateX(-50%);z-index:7;width:min(460px,70vw);text-align:center;background:rgba(8,10,12,.75);border:1px solid rgba(125,255,74,.55);border-radius:14px;padding:10px 16px;font-weight:600;font-size:16px;line-height:1.3;display:none;pointer-events:none}
+#scan small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:4px}
+body.scan #scan{display:block}
+body.scan #lockTag{display:none}
 </style>
 <section id="game" class="screen">
   <div class="top">
@@ -260,8 +278,6 @@ body.dim #game{touch-action:none}
 </section>
 <div id="load" class="screen"><div><div class="spin"></div><p id="loadTxt">Menyiapkan…</p></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -368,7 +384,7 @@ addEventListener('deviceorientation', e => onOri(e, 'rel'));
 addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 setInterval(() => {
   const el = document.getElementById('sens'); if (!el || !el.offsetParent) return;
-  el.textContent = 'Versi 6 · Sensor gerak: ' + (gyro
+  el.textContent = 'Versi 7 · Sensor gerak: ' + (gyro
     ? (gyroSrc === 'abs' ? 'kompas' : 'giroskop') + ' α' + Math.round(ori.a) + ' β' + Math.round(ori.b) + ' γ' + Math.round(ori.g)
     : oriSeen ? (navigator.brave ? 'diblokir Brave, coba Chrome' : 'ada tapi kosong (cek izin Sensor gerak)') : 'belum terbaca');
 }, 400);
@@ -525,7 +541,8 @@ function buildVM(T, RBox){
   scene.add(new T.HemisphereLight(0xdfe8ff, 0x1c2024, 1.6));
   const sun = new T.DirectionalLight(0xffffff, 2.6); sun.position.set(-1, 2, 1.2); scene.add(sun);
   const rim = new T.DirectionalLight(0x9fd8ff, 1.2); rim.position.set(1.5, .4, -1); scene.add(rim);
-  const holder = new T.Group(); scene.add(holder);
+  const rig = new T.Group(); rig.matrixAutoUpdate = false; scene.add(rig);
+  const holder = new T.Group(); rig.add(holder);
   const BASE = {ry:.12, rx:.03, rz:-.04};
   let cur = 0, rec = 0, recT = -9, relS = 0, relD = 0, swS = -9, swX = 0, swY = 0, flT = -9;
   function set(i){
@@ -570,19 +587,21 @@ function buildVM(T, RBox){
     holder.updateMatrixWorld(true); W[cur].mz.getWorldPosition(tmp); tmp.project(cam);
     return {x:(tmp.x + 1) / 2 * Wd, y:(1 - tmp.y) / 2 * Hd};
   }
-  return {scene, cam, set, update, kick, reload, swap, muzzle, holder, W};
+  function mzWorld(v){ holder.updateWorldMatrix(true, false); W[cur].mz.updateWorldMatrix(true, false); return W[cur].mz.getWorldPosition(v); }
+  return {scene, cam, set, update, kick, reload, swap, muzzle, mzWorld, holder, rig, W};
 }
 /*VM-END*/
 
 let VM = null, vmR = null, vmLast = 0, lookPrev = null;
 function initVM(T, RBox, RoomEnv){
   const r = new T.WebGLRenderer({canvas:$('vm'), alpha:true, antialias:true, powerPreference:'low-power'});
-  r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); r.setClearColor(0x000000, 0);
+  r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); r.setClearColor(0x000000, 0);
   const vm = buildVM(T, RBox);
   try { const pm = new T.PMREMGenerator(r); vm.scene.environment = pm.fromScene(new RoomEnv(), .04).texture; vm.scene.environmentIntensity = .6; pm.dispose(); } catch(e){}
   const rs = () => { r.setSize(innerWidth, innerHeight, false); vm.cam.aspect = innerWidth / innerHeight; vm.cam.updateProjectionMatrix(); };
   addEventListener('resize', rs); rs();
   vm.set(S.w); vmR = r; VM = vm; document.body.classList.add('vm3');
+  bugInit(T);
 }
 Promise.all([import('three'), import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/environments/RoomEnvironment.js')])
   .then(([T, a, b]) => initVM(T, a.RoundedBoxGeometry, b.RoomEnvironment))
@@ -594,6 +613,491 @@ function lookDelta(){
   lookPrev = yaw;
   return {dx, dy:0};
 }
+
+/*BUG-START*/
+/* ---------- Alien serangga: AR lantai (WebXR) atau cadangan giroskop ---------- */
+// Model serangga buatan sendiri dari bentuk dasar (low-poly), bukan dari game lain.
+const BUG = {
+  crawl:{n:'Perayap', hp:2, spd:.55, r:.2, pts:10, s:1, col:0x7dff4a, glow:'125,255,74'},
+  hop:{n:'Pelompat', hp:1.5, spd:0, r:.17, pts:15, s:.85, col:0xffa030, glow:'255,160,48'},
+  spit:{n:'Peludah', hp:4, spd:.35, r:.3, pts:25, s:1.45, col:0xd8ff2e, glow:'216,255,46'},
+  queen:{n:'Ratu sarang', hp:18, spd:.28, r:.8, pts:200, s:3.4, col:0xff3a5a, glow:'255,58,90'}
+};
+const CELL = .3;
+const B = {xr:false, ses:null, ref:null, hts:[], frame:null, depOK:false, dep:null, depN:0, phase:'off', scanT:0,
+  floorY:0, floorSet:false, ups:[], floor:new Set(), wall:new Set(), nDots:0,
+  bugs:[], balls:[], queue:[], wave:0, time:0, last:0, between:false, nextWave:0, kills:0, yawPrev:null,
+  T:null, world:null, cam:null, wcam:null, P:null, F:null, viewM:null, projM:null, rigM:null, v:null, v2:null,
+  reticle:null, grid:null, dots:null, geo:null, mats:null};
+let xrOK = false;
+if (navigator.xr && navigator.xr.isSessionSupported)
+  navigator.xr.isSessionSupported('immersive-ar').then(v => { xrOK = !!v; pickUI(); }).catch(() => {});
+
+function bugInit(T){
+  B.T = T;
+  B.world = new T.Scene();
+  B.world.add(new T.HemisphereLight(0xdfeaff, 0x2a2118, 2.3));
+  const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(.6, 2, .8); B.world.add(sun);
+  B.cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, .05, 60); B.cam.position.set(0, 1.4, 0);
+  B.wcam = new T.PerspectiveCamera(60, 1, .02, 60);
+  B.P = new T.Vector3(); B.F = new T.Vector3(0, 0, -1); B.v = new T.Vector3(); B.v2 = new T.Vector3();
+  B.q = new T.Quaternion(); B.up = new T.Vector3(0, 1, 0); B.viewM = new T.Matrix4(); B.projM = new T.Matrix4(); B.rigM = new T.Matrix4();
+  B.geo = {sph:new T.SphereGeometry(1, 12, 8), cyl:new T.CylinderGeometry(1, 1, 1, 6), cone:new T.ConeGeometry(1, 1, 6), ball:new T.SphereGeometry(1, 10, 8)};
+  B.mats = {dark:new T.MeshLambertMaterial({color:0x0b080e})};
+  const ret = new T.Mesh(new T.RingGeometry(.11, .15, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color:0x7dff4a, transparent:true, opacity:.85}));
+  ret.visible = false; B.reticle = ret; B.world.add(ret);
+  const grid = new T.PolarGridHelper(7, 12, 7, 48, 0x2ee6ff, 0x2ee6ff);
+  grid.material.transparent = true; grid.material.opacity = .14; grid.visible = false; B.grid = grid; B.world.add(grid);
+  const dots = new T.InstancedMesh(new T.PlaneGeometry(.07, .07).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color:0x2ee6ff, transparent:true, opacity:.55}), 900);
+  dots.count = 0; dots.frustumCulled = false; B.dots = dots; B.world.add(dots);
+  pickUI();
+}
+
+function makeBug(kind){
+  const T = B.T, k = BUG[kind], g = new T.Group(), body = new T.Group(); g.add(body);
+  const shell = new T.MeshPhongMaterial({color:kind === 'queen' ? 0x2a0f1a : 0x1c1426, specular:0x8a7a9a, shininess:70});
+  const glow = new T.MeshBasicMaterial({color:k.col});
+  const dark = B.mats.dark, G = B.geo;
+  const sph = (p, r, sx, sy, sz, m, x, y, z) => { const o = new T.Mesh(G.sph, m); o.scale.set(r * sx, r * sy, r * sz); o.position.set(x, y, z); p.add(o); return o; };
+  const seg = (p, a, b, r, m) => {
+    const o = new T.Mesh(G.cyl, m), d = new T.Vector3().subVectors(b, a);
+    o.position.copy(a).addScaledVector(d, .5); o.scale.set(r, d.length(), r);
+    o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); p.add(o); return o;
+  };
+  const spike = (p, x, y, z, rx, rz, h, w, m) => { const o = new T.Mesh(G.cone, m); o.scale.set(w, h, w); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); p.add(o); return o; };
+  // badan: perut, dada, kepala (menghadap +Z)
+  const sac = kind === 'spit' || kind === 'queen';
+  sph(body, .11, 1, .72, 1.45, sac ? new T.MeshPhongMaterial({color:k.col, emissive:k.col, emissiveIntensity:.35, shininess:90, transparent:true, opacity:.92}) : shell, 0, .11, -.13);
+  if (!sac) [-.05, -.13, -.21].forEach(z => sph(body, .036, 1.5, .3, .7, glow, 0, .172, z));
+  sph(body, .07, 1, .8, 1.1, shell, 0, .1, .03);
+  sph(body, .062, 1.1, .82, 1, shell, 0, .095, .12);
+  [[-.024, .118], [.024, .118], [-.044, .1], [.044, .1]].forEach(([x, y]) => sph(body, .013, 1, 1, 1, glow, x, y, .17));
+  spike(body, -.026, .068, .19, Math.PI / 2, .45, .075, .012, dark);
+  spike(body, .026, .068, .19, Math.PI / 2, -.45, .075, .012, dark);
+  if (kind === 'hop' || kind === 'queen'){ // antena
+    seg(body, new T.Vector3(-.02, .14, .15), new T.Vector3(-.07, .24, .27), .005, dark);
+    seg(body, new T.Vector3(.02, .14, .15), new T.Vector3(.07, .24, .27), .005, dark);
+  }
+  if (kind === 'spit' || kind === 'queen') for (let i = 0; i < 4; i++){
+    spike(body, -.04, .16, -.02 - i * .07, -.3, .35, .07, .014, dark);
+    spike(body, .04, .16, -.02 - i * .07, -.3, -.35, .07, .014, dark);
+  }
+  if (kind === 'queen') [-.03, 0, .03].forEach((x, i) => spike(body, x, .17, .11, -.4, x * 8, .09 + (i === 1 ? .04 : 0), .012, glow));
+  // 6 kaki, 2 ruas
+  const legs = [];
+  [.07, .01, -.06].forEach((z, i) => [-1, 1].forEach(sx => {
+    const L = new T.Group(); L.position.set(sx * .05, .1, z); body.add(L);
+    const big = kind === 'hop' && i === 2, kn = new T.Vector3(sx * (big ? .1 : .12), big ? .14 : .07, z * .6 - (big ? .05 : 0)),
+      ft = new T.Vector3(sx * (big ? .13 : .2), -.1, z * 1.3 - (big ? .16 : 0));
+    seg(L, new T.Vector3(), kn, big ? .016 : .011, shell); seg(L, kn, ft, big ? .011 : .008, dark);
+    legs.push({L, ph:i * 2.1 + (sx > 0 ? Math.PI : 0)});
+  }));
+  g.scale.setScalar(k.s);
+  B.world.add(g);
+  return {g, body, shell, legs};
+}
+
+function bugReset(){
+  for (const b of B.bugs) B.world.remove(b.g);
+  for (const s of B.balls) B.world.remove(s.m);
+  Object.assign(B, {bugs:[], balls:[], queue:[], wave:0, time:0, last:0, between:false, nextWave:0, kills:0, yawPrev:null});
+}
+const cellKey = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+function addFloorCell(x, z){
+  const key = cellKey(x, z); if (B.floor.has(key)) return;
+  B.floor.add(key);
+  if (B.nDots < 900){
+    const T = B.T, m = new T.Matrix4().makeTranslation((Math.floor(x / CELL) + .5) * CELL, B.floorY + .005, (Math.floor(z / CELL) + .5) * CELL);
+    B.dots.setMatrixAt(B.nDots++, m); B.dots.count = B.nDots; B.dots.instanceMatrix.needsUpdate = true;
+  }
+}
+function addHit(tf, center){
+  const p = tf.position, q = tf.orientation, ny = 1 - 2 * (q.x * q.x + q.z * q.z);
+  if (ny > .85){
+    if (!B.floorSet){
+      if (p.y < B.P.y - .5){ B.ups.push([p.x, p.y, p.z]); if (B.ups.length > 600) B.ups.shift(); }
+      if (B.ups.length >= 25){
+        const ys = B.ups.map(u => u[1]).sort((a, b) => a - b);
+        B.floorY = ys[Math.floor(ys.length * .2)]; B.floorSet = true;
+        B.ups.forEach(u => { if (Math.abs(u[1] - B.floorY) < .18) addFloorCell(u[0], u[2]); });
+      }
+    } else if (Math.abs(p.y - B.floorY) < .18) addFloorCell(p.x, p.z);
+    if (center && (!B.floorSet || Math.abs(p.y - B.floorY) < .18)){ B.reticle.visible = B.phase === 'scan'; B.reticle.position.set(p.x, p.y + .003, p.z); }
+  } else if (Math.abs(ny) < .35 && B.floorSet && p.y > B.floorY + .12 && p.y < B.floorY + 2.2) B.wall.add(cellKey(p.x, p.z));
+}
+function walkable(x, z){
+  if (!B.xr) return true;
+  const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
+  if (B.wall.has(i + ',' + j)) return false;
+  if (Math.hypot(B.P.x - x, B.P.z - z) < 1.8 || B.floor.size < 10) return true;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (B.floor.has((i + a) + ',' + (j + b))) return true;
+  return false;
+}
+const headingOf = F => Math.atan2(-F.x, -F.z);
+function spawnPos(){
+  const P = B.P;
+  if (B.xr && B.floor.size){
+    const c = [];
+    for (const key of B.floor){
+      const [i, j] = key.split(',').map(Number), x = (i + .5) * CELL, z = (j + .5) * CELL, d = Math.hypot(x - P.x, z - P.z);
+      if (d >= 3 && d <= 7 && !B.wall.has(key)) c.push([x, z]);
+    }
+    if (c.length) return c[Math.floor(Math.random() * c.length)];
+  }
+  const h = headingOf(B.F), first = !B.bugs.length && B.wave === 1;
+  const a = h + (B.xr || first ? rnd(-.8, .8) : rnd(-2.6, 2.6)), d = B.xr ? rnd(3.2, 4.2) : rnd(4, 6.5);
+  return [P.x - Math.sin(a) * d, P.z - Math.cos(a) * d];
+}
+function spawnBug(kind){
+  const k = BUG[kind], [x, z] = spawnPos(), m = makeBug(kind), n = B.wave;
+  const hp = k.hp + (kind === 'queen' ? n * 2 : 0);
+  B.bugs.push(Object.assign(m, {kind, k, x, z, y:B.xr ? B.floorY : 0, hp, max:hp, born:B.time, face:0, seed:Math.random() * 9,
+    next:B.time + rnd(1.5, 2.5), flash:0, dying:0, hid:false, hidN:0, moving:false, hop:null, charge:false,
+    spd:k.spd * (1 + n * .05) * rnd(.9, 1.1)}));
+  sfx.portal(); buzz(20);
+  if (kind === 'queen'){ sfx.roar(); hudBug(); }
+}
+function bugWave(n){
+  B.wave = n; B.between = false;
+  const boss = n % 5 === 0, cnt = boss ? 3 : 3 + n * 2, list = [];
+  for (let i = 0; i < cnt; i++){
+    const r = Math.random();
+    list.push(n >= 3 && r < Math.min(.3, .08 * n) ? 'spit' : n >= 2 && r < .55 ? 'hop' : 'crawl');
+  }
+  if (boss) list.unshift('queen');
+  let at = B.time + 1;
+  list.forEach(kind => { B.queue.push({at, kind}); at += rnd(1.1, 1.9) * Math.max(.6, 1 - n * .04); });
+  banner('GELOMBANG ' + n + '<small>' + (boss ? 'Ratu sarang datang…' : cnt + ' serangga merayap dari lantai') + '</small>', 1800);
+  hudBug();
+}
+function hudBug(){
+  if (S.mode !== 'bug') return;
+  $('timer').textContent = B.phase === 'scan' ? 'Pindai lantai' : 'Gelombang ' + B.wave;
+  const q = B.bugs.find(b => b.kind === 'queen' && !b.dying);
+  $('gEn').textContent = q ? 'Ratu sarang' : 'Serangga: ' + (B.bugs.filter(b => !b.dying).length + B.queue.length);
+  $('hpEn').style.width = q ? (q.hp / q.max * 100) + '%' : '0%';
+}
+function stepBug(b, ux, uz, dist){
+  for (const a of [0, .5, -.5, 1.1, -1.1]){
+    const c = Math.cos(a), s = Math.sin(a), vx = ux * c - uz * s, vz = ux * s + uz * c, nx = b.x + vx * dist, nz = b.z + vz * dist;
+    if (walkable(nx, nz)){ b.x = nx; b.z = nz; b.moving = true; return true; }
+  }
+  b.moving = false; return false;
+}
+function spitBall(b, off){
+  const T = B.T, k = b.k, fx = Math.sin(b.face), fz = Math.cos(b.face);
+  const from = new T.Vector3(b.x + fx * .18 * k.s, b.y + .12 * k.s, b.z + fz * .18 * k.s);
+  const dir = new T.Vector3(B.P.x, B.P.y - .12, B.P.z).sub(from).normalize();
+  if (off) dir.applyAxisAngle(B.up, off);
+  const m = new T.Mesh(B.geo.ball, new T.MeshBasicMaterial({color:k.col}));
+  m.scale.setScalar(.055); m.position.copy(from); B.world.add(m);
+  B.balls.push({m, dir, spd:(b.kind === 'queen' ? 2.2 : 2.5) + B.wave * .05, dmg:b.kind === 'queen' ? 12 : 9, life:0, col:k.glow});
+  sfx.zap();
+}
+function bugUpdate(dt){
+  const t = (B.time += dt), n = B.wave, P = B.P, cap = 4 + Math.ceil(n * .8);
+  while (B.queue.length && t >= B.queue[0].at && B.bugs.filter(b => !b.dying).length < cap){ spawnBug(B.queue.shift().kind); hudBug(); }
+  for (let i = B.bugs.length - 1; i >= 0; i--){
+    const b = B.bugs[i];
+    if (b.dying){ if (t - b.dying > .45){ B.world.remove(b.g); B.bugs.splice(i, 1); hudBug(); } continue; }
+    const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz) || .001, ux = dx / d, uz = dz / d;
+    b.face += wrap(Math.atan2(dx, dz) - b.face) * Math.min(1, dt * 6);
+    if (t - b.born < .6){ b.moving = false; continue; }
+    if (b.kind === 'crawl'){
+      stepBug(b, ux, uz, b.spd * dt);
+      if (d < .55){ B.world.remove(b.g); B.bugs.splice(i, 1); hurtMe(10); hudBug(); continue; }
+    } else if (b.kind === 'hop'){
+      if (b.hop){
+        const h = b.hop, p = Math.min(1, (t - h.t0) / h.dur);
+        b.x = h.x0 + (h.x1 - h.x0) * p; b.z = h.z0 + (h.z1 - h.z0) * p; b.y = h.y + Math.sin(Math.PI * p) * .35;
+        if (p >= 1){
+          b.hop = null; b.y = h.y; b.next = t + rnd(.6, 1.1);
+          if (Math.hypot(P.x - b.x, P.z - b.z) < .7){ B.world.remove(b.g); B.bugs.splice(i, 1); hurtMe(8); hudBug(); continue; }
+        }
+      } else if (t >= b.next){
+        const L = Math.min(1.5, Math.max(.4, d - .3));
+        for (const a of [0, .45, -.45, .9, -.9]){
+          const c = Math.cos(a), s = Math.sin(a), vx = ux * c - uz * s, vz = ux * s + uz * c, nx = b.x + vx * L, nz = b.z + vz * L;
+          if (walkable(nx, nz)){ b.hop = {t0:t, dur:.5, x0:b.x, z0:b.z, x1:nx, z1:nz, y:b.y}; break; }
+        }
+        if (!b.hop) b.next = t + .5;
+      }
+    } else {
+      const stop = b.kind === 'queen' ? 3.2 : 2.8;
+      if (d > stop) stepBug(b, ux, uz, b.spd * dt); else b.moving = false;
+      b.charge = t > b.next - .7;
+      if (t >= b.next){
+        (b.kind === 'queen' ? [-.18, 0, .18] : [0]).forEach(o => spitBall(b, o));
+        b.next = t + (b.kind === 'queen' ? 2.8 : Math.max(2, 3 - n * .08)) * rnd(.85, 1.15);
+        if (b.kind === 'queen' && Math.random() < .5 && B.queue.length < 4) B.queue.unshift({at:t, kind:'crawl'});
+      }
+    }
+  }
+  for (let i = B.balls.length - 1; i >= 0; i--){
+    const s = B.balls[i]; s.m.position.addScaledVector(s.dir, s.spd * dt); s.life += dt;
+    if (s.m.position.distanceTo(P) < .38){ B.world.remove(s.m); B.balls.splice(i, 1); hurtMe(s.dmg); continue; }
+    if (s.life > 6){ B.world.remove(s.m); B.balls.splice(i, 1); }
+  }
+  if (!S.run) return;
+  if (!B.between && !B.queue.length && !B.bugs.length && !B.balls.length){
+    B.between = true; B.nextWave = t + 3.5;
+    const bonus = 100 * n; S.pts += bonus; S.hp = Math.min(MAXHP, S.hp + 15); hud();
+    banner('GELOMBANG ' + n + ' BERSIH<small>+' + bonus + ' poin · +15 darah</small>', 2200); sfx.win();
+  }
+  if (B.between && t >= B.nextWave) bugWave(n + 1);
+}
+function bugAnim(){
+  const t = B.time;
+  for (const b of B.bugs){
+    const k = b.k, age = t - b.born, e = Math.min(1, age / .6);
+    b.g.position.set(b.x, b.y - (1 - e) * .2 * k.s, b.z);
+    b.g.rotation.set(0, b.face, 0);
+    if (b.dying){ const p = Math.min(1, (t - b.dying) / .45); b.g.rotation.z = p * 2.6; b.g.scale.setScalar(k.s * (1 - p * .8)); }
+    const sp = b.moving ? 16 : b.hop ? 0 : 3;
+    for (const L of b.legs) L.L.rotation.y = Math.sin(t * sp + L.ph) * (b.moving ? .35 : .08);
+    b.body.position.y = b.moving ? Math.abs(Math.sin(t * 16 + b.seed)) * .01 : 0;
+    b.shell.emissive.setHex(b.flash > t ? 0xffffff : b.charge ? k.col : 0x000000);
+    b.shell.emissiveIntensity = b.flash > t ? .9 : b.charge ? .25 + .25 * Math.sin(t * 20) : 0;
+  }
+  for (const s of B.balls) s.m.scale.setScalar(.05 + .012 * Math.sin(t * 30));
+}
+function toScreen(x, y, z){
+  const c = B.v2.set(x, y, z).applyMatrix4(B.viewM), depth = -c.z, v = B.v.copy(c).applyMatrix4(B.projM);
+  return {x:(v.x + 1) / 2 * innerWidth, y:(1 - v.y) / 2 * innerHeight, behind:depth < .01, nx:v.x, ny:v.y, depth};
+}
+function bugOcclude(){
+  if (!B.dep){ for (const b of B.bugs) if (b.hid){ b.hid = false; b.hidN = 0; b.g.visible = true; } return; }
+  if ((B.depN = (B.depN + 1) % 3)) return;
+  for (const b of B.bugs){
+    if (b.dying) continue;
+    let vis = false;
+    for (const hy of [.08, .2]){
+      const p = toScreen(b.x, b.y + hy * b.k.s, b.z);
+      if (p.behind || Math.abs(p.nx) > 1 || Math.abs(p.ny) > 1){ vis = true; break; }
+      let dr = 0; try { dr = B.dep.getDepthInMeters((p.nx + 1) / 2, (1 - p.ny) / 2); } catch(e){}
+      if (!dr || dr < .3 || dr + .12 + .15 * b.k.s >= p.depth){ vis = true; break; }
+    }
+    b.hidN = vis ? 0 : b.hidN + 1; b.hid = b.hidN >= 2; b.g.visible = !b.hid;
+  }
+}
+function bugPick(wide){
+  const P = B.P, F = B.F, k = (wide || 1) * 1.5;
+  let best = null;
+  const test = (e, kind, cx, cy, cz, r, hx, hz) => {
+    const vx = cx - P.x, vy = cy - P.y, vz = cz - P.z, al = vx * F.x + vy * F.y + vz * F.z;
+    if (al < .2) return;
+    const perp = Math.hypot(vx - F.x * al, vy - F.y * al, vz - F.z * al), rr = Math.max(r * k, al * .03);
+    if (perp > rr || (best && best.al < al)) return;
+    let crit = false;
+    if (hx != null){
+      const wx = hx - P.x, wz = hz - P.z, a2 = wx * F.x + vy * F.y + wz * F.z;
+      crit = Math.hypot(wx - F.x * a2, vy - F.y * a2, wz - F.z * a2) < r * .45;
+    }
+    best = {e, kind, crit, al, x:cx, y:cy, z:cz};
+  };
+  for (const b of B.bugs){
+    if (b.dying || b.hid || B.time - b.born < .4) continue;
+    const s = b.k.s, fx = Math.sin(b.face), fz = Math.cos(b.face);
+    test(b, 'bug', b.x - fx * .03 * s, b.y + .1 * s, b.z - fz * .03 * s, b.k.r, b.x + fx * .13 * s, b.z + fz * .13 * s);
+  }
+  for (const s of B.balls) test(s, 'ball', s.m.position.x, s.m.position.y, s.m.position.z, .14);
+  return best;
+}
+function bugShoot(w){
+  const h = bugPick(w.wide);
+  if (!h) return;
+  S.hits++;
+  const e = h.e, sp = toScreen(h.x, h.y, h.z);
+  if (h.kind === 'ball'){
+    B.world.remove(e.m); B.balls.splice(B.balls.indexOf(e), 1); S.pts += 5; sfx.hit(); sparks(sp.x, sp.y, e.col, 12); pop('+5'); return;
+  }
+  const dmg = w.wide && h.al > 3.5 ? 1 : w.dim;
+  e.hp -= h.crit ? dmg * 2 : dmg; e.flash = B.time + .12;
+  if (e.hp < .001) e.hp = 0;
+  if (h.crit) S.heads++;
+  h.crit ? sfx.head() : sfx.hit();
+  sparks(sp.x, sp.y, e.k.glow, 14);
+  const xh = $('xh'); xh.classList.add('hit'); setTimeout(() => xh.classList.remove('hit'), 160);
+  if (e.hp > 0){ if (e.kind === 'queen') hudBug(); pop(h.crit ? 'KRITIS' : 'KENA', h.crit); return; }
+  e.dying = B.time; e.charge = false; B.kills++;
+  S.pts += e.k.pts; sfx.die(); ring(sp.x, sp.y, e.kind === 'queen' ? 260 : 80, e.k.glow); pop('+' + e.k.pts, h.crit);
+  if (e.kind === 'queen'){ banner('RATU TUMBANG!', 1600); buzz([80, 40, 160]); }
+  hudBug();
+}
+function gyroCam(cam, W, H){
+  const T = B.T;
+  if (!B.q1){ B.q1 = new T.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5)); B.q0 = new T.Quaternion(); B.eu = new T.Euler(); B.zee = new T.Vector3(0, 0, 1); }
+  if (gyro){
+    B.eu.set(R3(ori.b), R3(ori.a), -R3(ori.g), 'YXZ'); cam.quaternion.setFromEuler(B.eu);
+    cam.quaternion.multiply(B.q1);
+    cam.quaternion.multiply(B.q0.setFromAxisAngle(B.zee, -R3((screen.orientation && screen.orientation.angle) || window.orientation || 0)));
+  } else { B.eu.set(R3(vpitch), R3(vyaw), 0, 'YXZ'); cam.quaternion.setFromEuler(B.eu); }
+  cam.aspect = W / H;
+  cam.fov = (W >= H ? 2 * Math.atan(Math.tan(.57) * H / W) : 1.14) * 180 / Math.PI;
+  cam.zoom = S.zoom ? ZOOM : 1; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+function scanStep(dt){
+  B.scanT += dt;
+  const pct = B.floorSet ? Math.min(100, Math.round(B.floor.size / 30 * 100)) : 0;
+  $('scan').innerHTML = !B.floorSet
+    ? 'Arahkan kamera ke <b>lantai</b>, gerakkan HP pelan ke kiri dan kanan' + (B.scanT > 15 ? '<small>Lantai belum terbaca. Coba ruangan lebih terang atau lantai yang bercorak.</small>' : '')
+    : 'Lantai terpindai ' + pct + '%<small>Sapu juga lantai yang jauh, sekitar 3 meter atau lebih</small>';
+  if (B.floorSet && (B.floor.size >= 30 || (B.scanT > 14 && B.floor.size >= 8))){
+    B.phase = 'play'; B.reticle.visible = false; document.body.classList.remove('scan');
+    B.dots.material.opacity = .18;
+    begin();
+  }
+}
+function bugFrame(now){
+  const dt = Math.min(.05, (now - (B.last || now)) / 1000); B.last = now;
+  const W = innerWidth, H = innerHeight, P = B.P, F = B.F, r = vmR;
+  if (B.xr){
+    const fr = B.frame; if (!fr) return;
+    const pose = fr.getViewerPose(B.ref); if (!pose) return;
+    const view = pose.views[0], tp = pose.transform.position, q = pose.transform.orientation;
+    B.viewM.fromArray(view.transform.inverse.matrix); B.projM.fromArray(view.projectionMatrix);
+    B.rigM.fromArray(pose.transform.matrix);
+    P.set(tp.x, tp.y, tp.z);
+    F.set(0, 0, -1).applyQuaternion(B.q.set(q.x, q.y, q.z, q.w));
+    B.hts.forEach((hs, i) => { const res = fr.getHitTestResults(hs); if (res.length){ const p = res[0].getPose(B.ref); if (p) addHit(p.transform, i === 0); } });
+    B.dep = null;
+    if (B.depOK){ try { B.dep = fr.getDepthInformation(view); } catch(e){} }
+  } else {
+    gyroCam(B.cam, W, H);
+    B.viewM.copy(B.cam.matrixWorldInverse); B.projM.copy(B.cam.projectionMatrix);
+    P.copy(B.cam.position); F.set(0, 0, -1).applyQuaternion(B.cam.quaternion);
+  }
+  if (B.phase === 'scan') scanStep(dt);
+  if (S.run && !document.hidden) bugUpdate(dt);
+  bugAnim(); bugOcclude();
+  if (!VM) return;
+  const h = headingOf(F), look = {dx:B.yawPrev == null ? 0 : Math.max(-.03, Math.min(.03, wrap(h - B.yawPrev) * 57.3 * .0012)), dy:0};
+  B.yawPrev = h;
+  VM.update(now, dt, look);
+  r.autoClear = true;
+  r.render(B.world, B.xr ? B.wcam : B.cam);
+  if (!S.zoom){
+    r.autoClear = false; r.clearDepth();
+    if (B.xr){ VM.rig.matrix.copy(B.rigM); VM.rig.matrixWorldNeedsUpdate = true; r.render(VM.scene, B.wcam); }
+    else r.render(VM.scene, VM.cam);
+    r.autoClear = true;
+  }
+}
+function bugDraw2D(W, H){
+  const h = headingOf(B.F), R = 40, cx = 22 + R, cy = 64 + R;
+  X.save();
+  X.fillStyle = 'rgba(8,10,12,.6)'; X.strokeStyle = 'rgba(255,255,255,.35)'; X.lineWidth = 1;
+  X.beginPath(); X.arc(cx, cy, R, 0, 6.283); X.fill(); X.stroke();
+  X.fillStyle = 'rgba(255,255,255,.13)'; X.beginPath(); X.moveTo(cx, cy); X.arc(cx, cy, R, -Math.PI / 2 - .5, -Math.PI / 2 + .5); X.closePath(); X.fill();
+  const rel = (x, z) => wrap(Math.atan2(-(x - B.P.x), -(z - B.P.z)) - h);
+  for (const b of B.bugs){
+    if (b.dying) continue;
+    const a = rel(b.x, b.z), rr = R * Math.min(.95, Math.hypot(b.x - B.P.x, b.z - B.P.z) / 8);
+    X.fillStyle = b.kind === 'queen' ? '#ff3a5a' : 'rgb(' + b.k.glow + ')';
+    X.beginPath(); X.arc(cx - Math.sin(a) * rr, cy - Math.cos(a) * rr, b.kind === 'queen' ? 6 : 3.5, 0, 6.283); X.fill();
+    const p = toScreen(b.x, b.y + .1 * b.k.s, b.z);
+    const on = !p.behind && p.x > 0 && p.x < W && p.y > 0 && p.y < H;
+    if (!on) edgeArrow({sx:Math.abs(Math.sin(a)) < .05 ? 1 : -Math.sin(a), sy:0}, W, H, b.k.glow, b);
+    else if (b.hid){ X.strokeStyle = 'rgba(' + b.k.glow + ',.45)'; X.lineWidth = 2; X.setLineDash([4, 5]); X.beginPath(); X.arc(p.x, p.y, 16, 0, 6.283); X.stroke(); X.setLineDash([]); }
+  }
+  X.fillStyle = '#fff'; X.beginPath(); X.arc(cx, cy, 2.5, 0, 6.283); X.fill();
+  X.font = '600 11px "Chakra Petch",sans-serif'; X.fillStyle = 'rgba(255,255,255,.75)'; X.shadowColor = '#000'; X.shadowBlur = 3;
+  X.fillText(B.xr ? 'AR lantai' + (B.depOK ? ' + sensor kedalaman' : '') : (gyro ? 'Mode giroskop' : 'Geser layar untuk menoleh'), 22, 64 + 80 + 16);
+  X.restore();
+}
+function finishBug(){
+  if (!S.run) return;
+  S.run = false; sfx.lose();
+  let best = 0;
+  try { best = +localStorage.getItem('ld-bug-best') || 0; if (S.pts > best) localStorage.setItem('ld-bug-best', S.pts); } catch(e){}
+  banner('KAMU TUMBANG<small>Gelombang ' + B.wave + '</small>', 1500);
+  setTimeout(() => {
+    bugReset();
+    $('oTitle').textContent = 'Skor ' + S.pts;
+    $('oTitle').style.color = 'var(--y)';
+    $('oSub').textContent = 'Bertahan sampai gelombang ' + B.wave + '. ' + (S.pts > best ? 'Rekor baru!' : 'Rekor kamu: ' + best);
+    const acc = (S.shots ? Math.round(S.hits / S.shots * 100) : 0) + '%';
+    statTiles([[B.kills, 'Serangga tumbang'], [B.wave, 'Gelombang'], [acc, 'Akurasi'], [S.heads, 'Tembakan kritis']]);
+    stat('oStat', '');
+    $('bAgain').disabled = false; $('bAgain').textContent = 'Main lagi';
+    show('over');
+  }, 1600);
+}
+function bugStop(){
+  bugReset(); B.phase = 'off'; document.body.classList.remove('scan');
+  if (B.grid) B.grid.visible = false;
+  if (B.xr && B.ses){ try { B.ses.end(); } catch(e){} }
+}
+function xrEnded(){
+  vmR.setAnimationLoop(null); vmR.xr.enabled = false;
+  B.xr = false; B.ses = null; B.frame = null; B.dep = null; B.hts = [];
+  if (VM){ VM.rig.matrix.identity(); VM.rig.matrixWorldNeedsUpdate = true; }
+  document.body.classList.remove('xr', 'scan'); document.documentElement.classList.remove('xr');
+  dispatchEvent(new Event('resize'));
+  if (S.mode === 'bug' && (S.run || B.phase !== 'off')){ S.run = false; clearCd(); bugReset(); B.phase = 'off'; show('menu'); stat('mStat', 'Sesi AR ditutup.'); }
+}
+async function xrStart(ses){
+  B.ses = ses; B.xr = true;
+  document.body.classList.add('xr'); document.documentElement.classList.add('xr');
+  try {
+    if (ses.enabledFeatures && ses.enabledFeatures.includes('depth-sensing')){
+      B.depOK = ses.depthUsage === 'cpu-optimized';
+      // Three.js hanya paham kedalaman versi headset; kedalaman HP kita baca sendiri.
+      Object.defineProperty(ses, 'enabledFeatures', {value:ses.enabledFeatures.filter(f => f !== 'depth-sensing')});
+    } else B.depOK = false;
+  } catch(e){ B.depOK = false; }
+  ses.addEventListener('end', xrEnded);
+  vmR.xr.enabled = true; vmR.xr.setReferenceSpaceType('local'); vmR.xr.setFramebufferScaleFactor(.8);
+  await vmR.xr.setSession(ses);
+  B.ref = vmR.xr.getReferenceSpace();
+  const vs = await ses.requestReferenceSpace('viewer');
+  B.hts = [];
+  for (const [dx, dy] of [[0, 0], [.28, -.1], [-.28, -.1], [0, -.3], [.2, -.45], [-.2, -.45]]){
+    try { B.hts.push(await ses.requestHitTestSource({space:vs, offsetRay:new XRRay({x:0, y:0, z:0, w:1}, {x:dx, y:dy, z:-1, w:0})})); } catch(e){}
+  }
+  try { screen.orientation.lock('landscape').catch(() => {}); } catch(e){}
+  vmR.setAnimationLoop((t, fr) => { B.frame = fr; tick(); });
+}
+async function startBug(){
+  audio(); saveName();
+  if (!VM){ stat('mStat', 'Model 3D masih dimuat. Tunggu sebentar lalu coba lagi.', 1); return; }
+  cleanupNet(); S.mode = 'bug'; bugReset();
+  if (xrOK && !B.xr){
+    let ses = null;
+    try {
+      ses = await navigator.xr.requestSession('immersive-ar', {requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay', 'depth-sensing'],
+        domOverlay:{root:document.body}, depthSensing:{usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha', 'float32']}});
+    } catch(e){ ses = null; stat('mStat', 'AR tidak bisa dibuka (' + ((e && e.message) || 'error') + '). Dipakai mode giroskop.', 1); }
+    if (ses){
+      stopCam();
+      try { await xrStart(ses); } catch(e){ try { ses.end(); } catch(_){} stat('mStat', 'AR gagal dimulai. Dipakai mode giroskop.', 1); }
+      if (B.xr){
+        Object.assign(B, {floorSet:false, ups:[], scanT:0, phase:'scan', nDots:0}); B.floor.clear(); B.wall.clear(); B.dots.count = 0; B.dots.material.opacity = .55;
+        B.grid.visible = false;
+        S.alive = true; show('game'); document.body.classList.add('scan'); hudBug();
+        return;
+      }
+    }
+  }
+  // Cadangan: kamera biasa + giroskop, lantai dianggap 1,4 meter di bawah HP
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const perm = DeviceOrientationEvent.requestPermission(); goLand(); await perm;
+    } else goLand();
+  } catch(e){}
+  try { await prepare(false); } catch(e){ stat('mStat', e.message, 1); return; }
+  B.grid.visible = true; B.phase = 'play'; B.floorSet = true; B.floorY = 0;
+  begin();
+  if (!xrOK) cdTimers.push(setTimeout(() => banner('Mode giroskop<small>HP atau browser ini belum mendukung AR lantai. Untuk AR sungguhan pakai Chrome di HP Android yang mendukung Google Play Services for AR.</small>', 3500), 3200));
+}
+function pickUI(){
+  const el = $('ePick'); if (!el) return;
+  let e = 'bug'; try { e = localStorage.getItem('ld-enemy') || 'bug'; } catch(_){}
+  el.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.e === e));
+  $('dimSub').textContent = e === 'dim' ? 'Tutup portal melayang, lawan monster dimensi'
+    : xrOK ? 'AR sungguhan: serangga merayap di lantai rumahmu' : 'Serangga 3D, mode giroskop (AR lantai butuh Chrome Android)';
+}
+/*BUG-END*/
 
 /* ---------- UI helpers ---------- */
 function show(id){
@@ -654,6 +1158,14 @@ const sfx = {
 };
 
 /* ---------- Camera + AI ---------- */
+// AI pendeteksi orang (berat) hanya dimuat saat Latihan bidik dipakai.
+let aiP = null;
+function loadJS(src){ return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+function loadAI(){
+  return aiP || (aiP = loadJS('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
+    .then(() => loadJS('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js'))
+    .catch(e => { aiP = null; }));
+}
 function waitVideo(){ return new Promise(r => { if (V.readyState >= 2) r(); else V.addEventListener('loadeddata', r, {once:true}); }); }
 async function prepare(needModel = true){
   if (!stream){
@@ -671,6 +1183,7 @@ async function prepare(needModel = true){
     } catch(e){ loading(); stream = null; throw new Error(camMsg(e)); }
   }
   if (needModel && !model){
+    loading('Memuat AI pendeteksi orang…'); await loadAI();
     if (!window.cocoSsd || !window.tf){ loading(); throw new Error('AI pendeteksi gagal dimuat. Cek koneksi internet lalu muat ulang.'); }
     loading('Memuat AI pendeteksi orang…');
     try { await tf.setBackend('webgl'); } catch(e){}
@@ -708,7 +1221,7 @@ function stopCam(){
   if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; V.srcObject = null; }
 }
 async function detLoop(){
-  if (model && S.mode !== 'dim' && document.body.classList.contains('playing') && V.readyState >= 2 && !document.hidden){
+  if (model && S.mode === 'solo' && performance.now() - detT > 90 && document.body.classList.contains('playing') && V.readyState >= 2 && !document.hidden){
     try {
       const p = await model.detect(V, 6, .45);
       persons = p.filter(d => d.class === 'person');
@@ -743,7 +1256,7 @@ function isHead(r){ return innerHeight / 2 < r.y + r.h * .2; }
 
 /* ---------- Canvas effects ---------- */
 function size(){
-  const d = Math.min(devicePixelRatio || 1, 2);
+  const d = Math.min(devicePixelRatio || 1, 1.5);
   C.width = Math.round(innerWidth * d); C.height = Math.round(innerHeight * d);
   X.setTransform(d, 0, 0, d, 0, 0);
 }
@@ -768,20 +1281,21 @@ function sparks(cx = innerWidth / 2, cy = innerHeight / 2, c = '255,210,63', n =
 function pop(txt, head){ fx.push({k:'n', t:performance.now(), l:800, txt, head}); }
 function ring(x, y, r, c){ fx.push({k:'r', t:performance.now(), l:500, x, y, r, c}); }
 let shieldBar = 0;
-function frame(){
-  requestAnimationFrame(frame);
+function frame(){ requestAnimationFrame(frame); if (!B.xr) tick(); }
+function tick(){
   if (!document.body.classList.contains('playing')) return;
   const W = innerWidth, H = innerHeight, now = performance.now();
   X.clearRect(0, 0, W, H);
   if (held && S.run && WPN[S.w].auto) fire();
-  if (VM && !S.zoom){
+  if (S.mode === 'bug') bugFrame(now);
+  else if (VM && !S.zoom){
     const vdt = Math.min(.05, (now - (vmLast || now)) / 1000); vmLast = now;
     VM.update(now, vdt, lookDelta()); vmR.render(VM.scene, VM.cam);
   }
 
-  const dim = S.mode === 'dim', wide = WPN[S.w].wide;
-  const lock = dim ? null : findLock(wide);
-  const fresh = !dim && now - detT < 500;
+  const dim = S.mode === 'dim', bug = S.mode === 'bug', wide = WPN[S.w].wide;
+  const lock = dim || bug ? null : findLock(wide);
+  const fresh = !dim && !bug && now - detT < 500;
   if (fresh){
     for (const p of persons){
       const r = mapBox(p.bbox); if (!r) continue;
@@ -804,6 +1318,12 @@ function frame(){
     on = !!pk; hd = !!pk && pk.crit;
     txt = !pk ? '' : pk.kind === 'portal' ? (hd ? 'INTI PORTAL' : 'PORTAL') : pk.kind === 'shot' ? 'BOLA ENERGI' : hd ? 'MATA' : 'TERKUNCI';
   }
+  if (bug){
+    bugDraw2D(W, H);
+    const pk = canAct ? bugPick(wide) : null;
+    on = !!pk; hd = !!pk && pk.crit;
+    txt = !pk ? '' : pk.kind === 'ball' ? 'BOLA ASAM' : hd ? 'KEPALA' : 'TERKUNCI';
+  }
   $('xh').classList.toggle('lock', on);
   const tag = $('lockTag');
   tag.classList.toggle('on', on);
@@ -816,9 +1336,11 @@ function frame(){
     const a = 1 - age / e.l;
     if (e.k === 'b'){
       const n = e.n || 1, lw = e.lw || 1, col = e.c || '255,59,31';
-      X.save(); X.globalAlpha = a; X.shadowColor = 'rgb(' + col + ')'; X.shadowBlur = 24;
+      X.save(); X.globalAlpha = a;
       for (let j = 0; j < n; j++){
         const tx = W / 2 + (n > 1 ? (j - (n - 1) / 2) * 22 : 0), ty = H / 2 + (n > 1 ? ((j * 3) % 5 - 2) * 9 : 0);
+        X.strokeStyle = 'rgba(' + col + ',.25)'; X.lineWidth = (24 * a + 6) * lw;
+        X.beginPath(); X.moveTo(e.mx, e.my); X.lineTo(tx, ty); X.stroke();
         X.strokeStyle = 'rgb(' + col + ')'; X.lineWidth = (9 * a + 2) * lw;
         X.beginPath(); X.moveTo(e.mx, e.my); X.lineTo(tx, ty); X.stroke();
         X.strokeStyle = '#fff'; X.lineWidth = (3 * a + 1) * lw; X.stroke();
@@ -868,11 +1390,12 @@ function drawGun(){
   $('wDots').innerHTML = WPN.map((_, i) => '<b class="' + (i === S.w ? 'on' : '') + '"></b>').join('');
 }
 function setZoom(on){
-  on = !!on && !!WPN[S.w].zoom;
+  on = !!on && !!WPN[S.w].zoom && !B.xr;
   if (on === S.zoom) return;
   S.zoom = on; document.body.classList.toggle('zoom', on); sfx.zoom();
 }
 function muzzle(){
+  if (VM && B.xr && S.mode === 'bug'){ const p = VM.mzWorld(new B.T.Vector3()), q = toScreen(p.x, p.y, p.z); return {x:q.x, y:q.y}; }
   if (VM && !S.zoom) return VM.muzzle(innerWidth, innerHeight);
   const el = !S.zoom && document.querySelector('#gunK .mz');
   if (!el) return {x:innerWidth / 2, y:innerHeight + 10};
@@ -918,6 +1441,7 @@ function hud(){
   $('enW').textContent = S.mode === 'duel' && WPN[S.ew] ? WPN[S.ew].n : '';
   if (S.mode === 'duel') $('timer').textContent = 'Target ' + S.target;
   if (S.mode === 'dim') hudDim();
+  if (S.mode === 'bug') hudBug();
   document.body.classList.toggle('enshield', S.esh && S.mode === 'duel');
   ammoUI();
 }
@@ -933,23 +1457,24 @@ function begin(){
   let w0 = 0; try { w0 = Math.max(0, Math.min(WPN.length - 1, Math.floor(+localStorage.getItem('ld-wpn') || 0))); } catch(e){}
   S.zoom = false; document.body.classList.remove('zoom');
   Object.assign(S, {w:w0, am:WPN.map(w => w.mag), mag:WPN[w0].mag, ammo:WPN[w0].mag, swap:false, next:0,
-    cd: S.mode === 'dim' ? 12000 : 15000, hp:MAXHP, ehp:MAXHP, ms:0, es:0, rel:false, sh:false, esh:false, shReady:0, alive:true, inv:0,
+    cd: S.mode === 'dim' || S.mode === 'bug' ? 12000 : 15000, hp:MAXHP, ehp:MAXHP, ms:0, es:0, rel:false, sh:false, esh:false, shReady:0, alive:true, inv:0,
     run:false, shots:0, hits:0, heads:0, pts:0, againMe:false, againEn:false});
   $('gunR').classList.remove('rel', 'sw'); drawGun();
   document.body.classList.toggle('solo', S.mode === 'solo');
-  document.body.classList.toggle('dim', S.mode === 'dim');
+  document.body.classList.toggle('dim', S.mode === 'dim' || S.mode === 'bug');
   document.body.classList.remove('shielded', 'enshield');
   $('bReload').classList.remove('busy');
   $('timer').textContent = S.mode === 'solo' ? '60 dtk' : '';
   show('game'); hud(); wake(); sendState();
   goLand();
-  [3, 2, 1].forEach((n, i) => cdTimers.push(setTimeout(() => { banner(n + '<small>' + ({solo:'Bidik orang di depanmu', dim:'Pegang HP tegak, siap berputar', duel:'Siap-siap, cari lawan!'}[S.mode]) + '</small>'); sfx.beep(); }, i * 1000)));
+  [3, 2, 1].forEach((n, i) => cdTimers.push(setTimeout(() => { banner(n + '<small>' + ({solo:'Bidik orang di depanmu', dim:'Pegang HP tegak, siap berputar', bug:'Lindungi posisimu dari serangga', duel:'Siap-siap, cari lawan!'}[S.mode]) + '</small>'); sfx.beep(); }, i * 1000)));
   cdTimers.push(setTimeout(() => {
     banner('MULAI!', 700); sfx.go(); buzz(80);
     S.run = true;
     if (S.mode === 'solo') S.end = Date.now() + SOLO_MS;
-    if (S.mode === 'dim'){
-      startWave(1);
+    if (S.mode === 'bug') bugWave(1);
+    if (S.mode === 'dim' || (S.mode === 'bug' && !B.xr && xrOK)){
+      if (S.mode === 'dim') startWave(1);
       if (!gyro) banner(oriSeen
         ? (navigator.brave ? 'Brave memblokir sensor gerak<small>Geser layar untuk menoleh, atau buka di Chrome. Di Brave: matikan Shields untuk situs ini dan izinkan Sensor gerak di Setelan situs</small>' : 'Sensor gerak tidak mengirim data<small>Geser layar untuk menoleh. Cek Chrome: ⋮ → Setelan → Setelan situs → Sensor gerak → Izinkan, lalu muat ulang</small>')
         : 'Sensor gerak tidak terbaca<small>Geser layar untuk menoleh. Chrome: ketuk ikon di kiri alamat web → Izin → Sensor gerak → Izinkan, lalu muat ulang</small>', 4500);
@@ -971,6 +1496,7 @@ function fire(){
   const mz = muzzle();
   fx.push({k:'b', t:now, l:w.auto ? 90 : 170, mx:mz.x, my:mz.y, c:w.col, n:w.wide ? 5 : 1, lw:w.zoom ? 1.5 : w.auto ? .6 : 1});
   if (S.mode === 'dim'){ dimShoot(w); hud(); if (S.ammo === 0) setTimeout(reload, 250); return; }
+  if (S.mode === 'bug'){ bugShoot(w); hud(); if (S.ammo === 0) setTimeout(reload, 250); return; }
   const r = findLock(w.wide);
   if (r){
     const head = isHead(r);
@@ -1148,7 +1674,7 @@ function hurtMe(d){
   S.hp = Math.max(0, S.hp - d); sfx.hurt(); buzz(120);
   const hu = $('hurt'); hu.classList.remove('on'); void hu.offsetWidth; hu.classList.add('on');
   hud();
-  if (S.hp <= 0) finishDim();
+  if (S.hp <= 0) S.mode === 'bug' ? finishBug() : finishDim();
 }
 function dimUpdate(dt){
   const t = (D.time += dt), n = D.wave, cap = 3 + n;
@@ -1524,7 +2050,14 @@ $('bSolo').onclick = async () => {
   try { await prepare(); } catch(e){ stat('mStat', e.message, 1); return; }
   cleanupNet(); S.mode = 'solo'; S.en = '—'; begin();
 };
+$('ePick').addEventListener('click', ev => {
+  const c = ev.target.closest('.chip'); if (!c) return;
+  try { localStorage.setItem('ld-enemy', c.dataset.e); } catch(_){}
+  pickUI();
+});
 $('bDim').onclick = async () => {
+  let en = 'bug'; try { en = localStorage.getItem('ld-enemy') || 'bug'; } catch(_){}
+  if (en === 'bug'){ startBug(); return; }
   audio(); saveName();
   try {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
@@ -1544,10 +2077,11 @@ $('bLeave').onclick = () => { cleanupNet(); stopCam(); show('menu'); stat('mStat
 $('bQuit').onclick = () => {
   S.run = false; clearCd();
   if (S.mode === 'duel' && conn && conn.open){ send({t:'quit'}); show('lobby'); stat('lStat', 'Kamu keluar dari ronde.'); lobbyUI(); }
-  else { cleanupNet(); stopCam(); dimReset(); show('menu'); }
+  else { if (S.mode === 'bug') bugStop(); cleanupNet(); stopCam(); dimReset(); show('menu'); }
 };
 $('bAgain').onclick = () => {
   audio();
+  if (S.mode === 'bug'){ if (B.xr){ bugReset(); begin(); } else startBug(); return; }
   if (S.mode !== 'duel'){ begin(); return; }
   if (!conn || !conn.open){ show('menu'); stat('mStat', 'Lawan sudah tidak terhubung.', 1); return; }
   S.againMe = true;
@@ -1556,7 +2090,7 @@ $('bAgain').onclick = () => {
     else { stat('oStat', 'Menunggu ' + S.en + '…'); $('bAgain').disabled = true; }
   } else { send({t:'again'}); stat('oStat', 'Menunggu host memulai…'); $('bAgain').disabled = true; }
 };
-$('bMenu').onclick = () => { cleanupNet(); stopCam(); show('menu'); stat('mStat', ''); };
+$('bMenu').onclick = () => { if (S.mode === 'bug') bugStop(); cleanupNet(); stopCam(); show('menu'); stat('mStat', ''); };
 
 const fireDown = e => { e.preventDefault(); held = true; heldId = e.pointerId; fire(); };
 const fireUp = e => { if (e.pointerId === heldId){ held = false; heldId = null; } };
@@ -1568,7 +2102,7 @@ $('bReload').addEventListener('pointerdown', e => { e.preventDefault(); audio();
 $('bShield').addEventListener('pointerdown', e => { e.preventDefault(); shield(); });
 $('game').addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
-  if (S.mode === 'dim' && !gyro){ drag = {x:e.clientX, y:e.clientY, moved:false}; return; }
+  if ((S.mode === 'dim' || (S.mode === 'bug' && !B.xr)) && !gyro){ drag = {x:e.clientX, y:e.clientY, moved:false}; return; }
   fireDown(e);
 });
 addEventListener('pointermove', e => {
@@ -1595,7 +2129,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.code === 'Space' && heldId === 'key'){ held = false; heldId = null; } });
 addEventListener('contextmenu', e => { if (document.body.classList.contains('playing')) e.preventDefault(); });
-drawGun(); ammoUI();
+drawGun(); ammoUI(); pickUI();
 }
 </script>
 </body>
