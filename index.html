@@ -76,7 +76,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="28"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/></svg>
     </h1>
     <p class="sub">Perang laser AR pakai kamera HP: basmi alien serangga di lantai rumahmu, tutup retakan dimensi, atau latih bidikanmu. Main dengan HP mendatar.</p>
-    <p id="sens" class="sub" style="font-size:12px">Versi 8 · Sensor gerak: belum terbaca</p>
+    <p id="sens" class="sub" style="font-size:12px">Versi 9 · Sensor gerak: belum terbaca</p>
   </div><div class="col">
     <label for="name">Nama kamu<input id="name" maxlength="12" placeholder="Pemain" autocomplete="nickname"></label>
     <div id="multi" style="display:none">
@@ -86,6 +86,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
     <div id="ePick" class="pick"><span>Pilih musuh</span>
       <button class="chip on" data-e="bug" type="button">Alien serangga<small>Merayap di lantai</small></button>
       <button class="chip" data-e="dim" type="button">Monster dimensi<small>Portal melayang</small></button>
+      <button class="chip" data-e="lamp" type="button">Lampu kerasukan<small>Lampu rumahmu jadi monster</small></button>
     </div>
     <button id="bDim" class="btn dim">Mulai bertahan<small id="dimSub">Serangga 3D</small></button>
     <button id="bSolo" class="btn ghost">Latihan bidik orang (60 detik)</button>
@@ -97,6 +98,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
       <li>Alien serangga: di Chrome Android yang mendukung AR, pindai lantai dulu. Serangga muncul minimal 3 meter darimu, merayap di lantai, dan bisa tertutup benda di depannya. Peludah menyemburkan bola asam: tangkis dengan perisai atau tembak bolanya.</li>
       <li>Monster dimensi: putar badan mencari portal (lihat radar). Tutup portal sebelum retaknya penuh, kalau tidak raksasa keluar. Monster muncul jauh; kotak merah berkedip berarti dia hampir menerkam. Tembak mata untuk kritis.</li>
       <li>Monster khusus: hijau membelah jadi 2, biru bertameng (tembak saat tamengnya berputar ke samping), ungu bisa pindah tiba-tiba. Bos: hanya mata yang menyala bisa dilukai.</li>
+      <li>Lampu kerasukan: arahkan kamera ke lampu, jendela atau cahaya lain, lalu susuri rumah. Lampu jadi monster yang diam tapi menembak saat kamu dekat. Lingkaran merah = arah tembakannya: putar HP keluar dari lingkaran, pakai perisai, atau tembak bolanya.</li>
       <li>Tembak kristal biru yang jatuh dari monster. 4 kristal mengisi tombol Ledakan (tombol B di laptop) untuk menghantam semua musuh.</li>
       <li>Latihan bidik: bidik teman atau foto orang, kumpulkan skor dalam 60 detik.</li>
       <li>Main di ruangan yang aman. Jangan berlari di tangga.</li>
@@ -392,7 +394,7 @@ addEventListener('deviceorientation', e => onOri(e, 'rel'));
 addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 setInterval(() => {
   const el = document.getElementById('sens'); if (!el || !el.offsetParent) return;
-  el.textContent = 'Versi 8 · Sensor gerak: ' + (gyro
+  el.textContent = 'Versi 9 · Sensor gerak: ' + (gyro
     ? (gyroSrc === 'abs' ? 'kompas' : 'giroskop') + ' α' + Math.round(ori.a) + ' β' + Math.round(ori.b) + ' γ' + Math.round(ori.g)
     : oriSeen ? (navigator.brave ? 'diblokir Brave, coba Chrome' : 'ada tapi kosong (cek izin Sensor gerak)') : 'belum terbaca');
 }, 400);
@@ -1102,7 +1104,7 @@ function pickUI(){
   const el = $('ePick'); if (!el) return;
   let e = 'bug'; try { e = localStorage.getItem('ld-enemy') || 'bug'; } catch(_){}
   el.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.e === e));
-  $('dimSub').textContent = e === 'dim' ? 'Tutup portal melayang, lawan monster dimensi'
+  $('dimSub').textContent = e === 'lamp' ? 'Susuri rumah, tembak lampu yang kerasukan' : e === 'dim' ? 'Tutup portal melayang, lawan monster dimensi'
     : xrOK ? 'AR sungguhan: serangga merayap di lantai rumahmu' : 'Serangga 3D, mode giroskop (AR lantai butuh Chrome Android)';
 }
 /*BUG-END*/
@@ -1477,20 +1479,20 @@ function begin(){
   $('gunR').classList.remove('rel', 'sw'); drawGun();
   document.body.classList.toggle('solo', S.mode === 'solo');
   document.body.classList.toggle('dim', S.mode === 'dim' || S.mode === 'bug');
-  document.body.classList.toggle('dimm', S.mode === 'dim');
+  document.body.classList.toggle('dimm', S.mode === 'dim' && !LAMP);
   document.body.classList.remove('shielded', 'enshield');
   $('bReload').classList.remove('busy');
   $('timer').textContent = S.mode === 'solo' ? '60 dtk' : '';
   show('game'); hud(); wake(); sendState();
   goLand();
-  [3, 2, 1].forEach((n, i) => cdTimers.push(setTimeout(() => { banner(n + '<small>' + ({solo:'Bidik orang di depanmu', dim:'Pegang HP tegak, siap berputar', bug:'Lindungi posisimu dari serangga', duel:'Siap-siap, cari lawan!'}[S.mode]) + '</small>'); sfx.beep(); }, i * 1000)));
+  [3, 2, 1].forEach((n, i) => cdTimers.push(setTimeout(() => { banner(n + '<small>' + ({solo:'Bidik orang di depanmu', dim:LAMP ? 'Arahkan kamera ke lampu di sekitarmu' : 'Pegang HP tegak, siap berputar', bug:'Lindungi posisimu dari serangga', duel:'Siap-siap, cari lawan!'}[S.mode]) + '</small>'); sfx.beep(); }, i * 1000)));
   cdTimers.push(setTimeout(() => {
     banner('MULAI!', 700); sfx.go(); buzz(80);
     S.run = true;
     if (S.mode === 'solo') S.end = Date.now() + SOLO_MS;
     if (S.mode === 'bug') bugWave(1);
     if (S.mode === 'dim' || (S.mode === 'bug' && !B.xr && xrOK)){
-      if (S.mode === 'dim') startWave(1);
+      if (S.mode === 'dim'){ if (LAMP) lampHud(); else startWave(1); }
       if (!gyro) banner(oriSeen
         ? (navigator.brave ? 'Brave memblokir sensor gerak<small>Geser layar untuk menoleh, atau buka di Chrome. Di Brave: matikan Shields untuk situs ini dan izinkan Sensor gerak di Setelan situs</small>' : 'Sensor gerak tidak mengirim data<small>Geser layar untuk menoleh. Cek Chrome: ⋮ → Setelan → Setelan situs → Sensor gerak → Izinkan, lalu muat ulang</small>')
         : 'Sensor gerak tidak terbaca<small>Geser layar untuk menoleh. Chrome: ketuk ikon di kiri alamat web → Izin → Sensor gerak → Izinkan, lalu muat ulang</small>', 4500);
@@ -1622,7 +1624,8 @@ const KIND = {
   tameng:{size:.8, hp:3, spd:.75, pts:35, col:'120,200,255', melee:14},
   kedip:{size:.6, hp:1.5, spd:1.1, pts:30, col:'255,90,230', melee:12},
   raksasa:{size:1.5, hp:8, spd:.55, pts:80, col:'255,80,20', melee:22},
-  boss:{size:2.0, hp:14, spd:.35, pts:300, col:'255,120,30'}
+  boss:{size:2.0, hp:14, spd:.35, pts:300, col:'255,120,30'},
+  lampu:{size:.5, hp:4, spd:0, pts:40, col:'255,170,60'}
 };
 const EYES = {
   kroco:[[-.11,-.1,.06],[.11,-.1,.06]],
@@ -1632,10 +1635,194 @@ const EYES = {
   tameng:[[-.08,-.1,.05],[.08,-.1,.05]],
   kedip:[[0,-.1,.12]],
   raksasa:[[-.15,-.12,.06],[.15,-.12,.06],[0,-.22,.05]],
-  boss:[[-.18,-.14,.07],[.18,-.14,.07],[0,-.24,.1],[-.09,0,.045],[.09,0,.045]]
+  boss:[[-.18,-.14,.07],[.18,-.14,.07],[0,-.24,.1],[-.09,0,.045],[.09,0,.045]],
+  lampu:[[-.17,-.1,.09],[.17,-.1,.09]]
 };
 const LUNGE = 2.4, DANGER = 5;
 let M = [[1,0,0],[0,1,0],[0,0,1]], camYaw = 0, scrA = 0, fpx = 800;
+/* ---------- Lampu kerasukan: titik terang di kamera jadi monster diam ---------- */
+let LAMP = false;
+const LP = {cv:null, cx:null, next:0, cands:[], cleared:[], dodged:0, lastSeen:0, hintAt:0, told:false};
+const DODGE = .26;
+function lampReset(){ LP.cands.length = LP.cleared.length = 0; LP.dodged = 0; LP.next = 0; LP.lastSeen = 0; LP.hintAt = 0; LP.told = false; }
+function lampSize(m){ return Math.max(.05, m.ang * 3.6); }
+function camDir(){
+  const w0 = -M[0][2], w1 = -M[1][2], w2 = -M[2][2];
+  return {yaw:Math.atan2(w0, w1), pitch:Math.asin(Math.max(-1, Math.min(1, w2)))};
+}
+function angDist(y1, p1, y2, p2){
+  const c = Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(y1 - y2);
+  return Math.acos(Math.max(-1, Math.min(1, c)));
+}
+function scrToDir(x, y, W, H){
+  const sx = (x - W / 2) / fpx, sy = -(y - H / 2) / fpx, c = Math.cos(scrA), s = Math.sin(scrA);
+  const dx = sx * c + sy * s, dy = -sx * s + sy * c, dz = -1;
+  const w0 = M[0][0] * dx + M[0][1] * dy + M[0][2] * dz, w1 = M[1][0] * dx + M[1][1] * dy + M[1][2] * dz, w2 = M[2][0] * dx + M[2][1] * dy + M[2][2] * dz;
+  const n = Math.hypot(w0, w1, w2) || 1;
+  return {yaw:Math.atan2(w0, w1), pitch:Math.asin(w2 / n)};
+}
+// Cari titik terang kecil di gambar kamera (64 piksel lebar, sekitar 4 kali per detik).
+function lampBlobs(){
+  const v = $('cam'), vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh || v.readyState < 2) return [];
+  const w = 64, h = Math.max(16, Math.round(64 * vh / vw));
+  if (!LP.cv){ LP.cv = document.createElement('canvas'); LP.cx = LP.cv.getContext('2d', {willReadFrequently:true}); }
+  if (LP.cv.width !== w || LP.cv.height !== h){ LP.cv.width = w; LP.cv.height = h; }
+  LP.cx.drawImage(v, 0, 0, w, h);
+  const px = LP.cx.getImageData(0, 0, w, h).data, N = w * h, L = new Uint8Array(N), lab = new Int16Array(N);
+  for (let i = 0; i < N; i++) L[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8;
+  const out = [], st = [];
+  let id = 0;
+  for (let i = 0; i < N; i++){
+    if (L[i] < 238 || lab[i]) continue;
+    id++; lab[i] = id; st.length = 0; st.push(i);
+    let a = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, mx = 0;
+    while (st.length){
+      const j = st.pop(), x = j % w, y = (j / w) | 0;
+      a++; sx += x; sy += y; mx = Math.max(mx, L[j]);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && !lab[j - 1] && L[j - 1] >= 238){ lab[j - 1] = id; st.push(j - 1); }
+      if (x < w - 1 && !lab[j + 1] && L[j + 1] >= 238){ lab[j + 1] = id; st.push(j + 1); }
+      if (y > 0 && !lab[j - w] && L[j - w] >= 238){ lab[j - w] = id; st.push(j - w); }
+      if (y < h - 1 && !lab[j + w] && L[j + w] >= 238){ lab[j + w] = id; st.push(j + w); }
+    }
+    // Buang bidang terang yang besar (dinding putih, layar TV) dan bintik satu piksel.
+    if (a < 2 || a > N * .07) continue;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (Math.max(bw, bh) > Math.min(w, h) * .55) continue;
+    let rs = 0, rn = 0;
+    for (let y = Math.max(0, y0 - 3); y <= Math.min(h - 1, y1 + 3); y++)
+      for (let x = Math.max(0, x0 - 3); x <= Math.min(w - 1, x1 + 3); x++){
+        if (x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1) continue;
+        rs += L[y * w + x]; rn++;
+      }
+    if (rn && rs / rn > 190) continue;
+    out.push({x:sx / a + .5, y:sy / a + .5, r:Math.sqrt(a / Math.PI), w, h, vw, vh});
+  }
+  return out.sort((p, q) => q.r - p.r).slice(0, 6);
+}
+function lampScan(W, H){
+  const t = D.time, blobs = lampBlobs();
+  for (const b of blobs){
+    const k = Math.max(W / b.vw, H / b.vh), ox = (W - b.vw * k) / 2, oy = (H - b.vh * k) / 2;
+    let x = ox + b.x / b.w * b.vw * k, y = oy + b.y / b.h * b.vh * k;
+    if (S.zoom){ x = W / 2 + (x - W / 2) * ZOOM; y = H / 2 + (y - H / 2) * ZOOM; }
+    const d = scrToDir(x, y, W, H), ang = b.r / b.w * b.vw * k * (S.zoom ? ZOOM : 1) / fpx;
+    LP.lastSeen = t;
+    const m = D.mons.find(m => m.kind === 'lampu' && angDist(m.yaw, m.pitch, d.yaw, d.pitch) < Math.max(.18, m.ang * 2.5));
+    if (m){
+      m.yaw += wrap(d.yaw - m.yaw) * .5; m.pitch += (d.pitch - m.pitch) * .5; m.seen = t;
+      m.ang += (ang - m.ang) * .4; m.base = Math.min(m.base, m.ang);
+      m.near = m.ang / m.base >= 1.6 || m.ang >= .07;
+      continue;
+    }
+    if (LP.cleared.some(c => c.until > t && angDist(c.yaw, c.pitch, d.yaw, d.pitch) < .2)) continue;
+    const c = LP.cands.find(c => angDist(c.yaw, c.pitch, d.yaw, d.pitch) < .15);
+    if (c){ c.yaw = d.yaw; c.pitch = d.pitch; c.ang = ang; c.hits++; c.last = t; }
+    else LP.cands.push({yaw:d.yaw, pitch:d.pitch, ang, hits:1, last:t});
+  }
+  for (let i = LP.cands.length - 1; i >= 0; i--){
+    const c = LP.cands[i];
+    if (t - c.last > 1.2){ LP.cands.splice(i, 1); continue; }
+    if (c.hits >= 3 && D.mons.filter(m => m.kind === 'lampu').length < 6){
+      LP.cands.splice(i, 1); lampWake(c);
+    }
+  }
+}
+function lampWake(c){
+  const lv = Math.floor(D.kills / 5), hp = 4 + lv;
+  D.mons.push({kind:'lampu', yaw:c.yaw, pitch:c.pitch, dist:1, ang:c.ang, base:c.ang, hp, max:hp, born:D.time, seen:D.time,
+    seed:Math.random() * 99, flash:0, glitch:0, next:D.time + rnd(1.5, 2.5), charge:false, near:false, aggro:0});
+  sfx.portal(); buzz(40); D.closed++;
+  if (!LP.told){ LP.told = true; banner('LAMPU KERASUKAN!<small>Dia menembak kalau kamu mendekat. Putar HP keluar dari lingkaran merah untuk menghindar</small>', 2600); }
+  lampHud();
+}
+function lampKilled(e){
+  LP.cleared.push({yaw:e.yaw, pitch:e.pitch, until:D.time + 30});
+  lampHud();
+}
+function lampHud(){
+  $('timer').textContent = 'Padam: ' + D.kills;
+  $('gEn').textContent = 'Lampu kerasukan: ' + D.mons.filter(m => m.kind === 'lampu').length;
+  $('hpEn').style.width = '0%';
+}
+function lampUpdate(dt){
+  const t = (D.time += dt), W = innerWidth, H = innerHeight, lv = Math.floor(D.kills / 5);
+  if (t >= LP.next && !document.hidden){ LP.next = t + .25; try { lampScan(W, H); } catch(e){} }
+  if (S.run && t - LP.lastSeen > 8 && !D.mons.length && t > LP.hintAt){
+    LP.hintAt = t + 12; banner('<small>Arahkan kamera ke lampu, jendela atau sumber cahaya lain</small>', 2200);
+  }
+  const cd = camDir();
+  for (const m of D.mons){
+    if (m.kind !== 'lampu') continue;
+    if (t - m.seen > 6) m.near = false;
+    const awake = m.near || m.aggro > t;
+    m.charge = awake && t > m.next - .8;
+    if (awake && t >= m.next){
+      D.shots.push({yaw:m.yaw, pitch:m.pitch, fy:m.yaw, fp:m.pitch, tyaw:cd.yaw, tpitch:cd.pitch, dist:3.2, d0:3.2,
+        spd:2.4 + lv * .15, dmg:10, col:'255,200,90'});
+      sfx.zap(); m.next = t + rnd(2.2, 3.2) * Math.max(.6, 1 - lv * .06);
+    } else if (!awake && t >= m.next) m.next = t + .5;
+  }
+  for (let i = D.shots.length - 1; i >= 0; i--){
+    const s = D.shots[i]; s.dist -= s.spd * dt;
+    if (s.tyaw != null){
+      const p = Math.min(1, 1 - (s.dist - .55) / (s.d0 - .55));
+      s.yaw = s.fy + wrap(s.tyaw - s.fy) * p; s.pitch = s.fp + (s.tpitch - s.fp) * p;
+    }
+    if (s.dist <= .55){
+      D.shots.splice(i, 1);
+      if (s.tyaw != null && angDist(cd.yaw, cd.pitch, s.tyaw, s.tpitch) > DODGE){
+        LP.dodged++; S.pts += 5; pop('MENGHINDAR +5'); sfx.block(); hud();
+      } else hurtMe(s.dmg);
+    }
+  }
+}
+function lampDraw(m, x, y, s, t){
+  const R = Math.max(24, s * .45), cg = m.charge, gl = m.glitch > t;
+  X.save(); X.translate(x + (gl ? rnd(-3, 3) : 0), y);
+  const au = X.createRadialGradient(0, 0, R * .3, 0, 0, R * 2);
+  au.addColorStop(0, cg ? 'rgba(255,80,40,.55)' : 'rgba(255,170,60,.4)'); au.addColorStop(1, 'rgba(255,120,30,0)');
+  X.fillStyle = au; X.beginPath(); X.arc(0, 0, R * 2, 0, 6.283); X.fill();
+  X.strokeStyle = cg ? 'rgba(255,70,40,.9)' : 'rgba(255,190,80,.75)'; X.lineWidth = Math.max(2, R * .06);
+  for (let i = 0; i < 9; i++){
+    const a = i / 9 * 6.283 + t * .6 + m.seed, wv = Math.sin(t * 4 + i * 2 + m.seed) * .25;
+    X.beginPath(); X.moveTo(Math.cos(a) * R * .95, Math.sin(a) * R * .95);
+    X.quadraticCurveTo(Math.cos(a + .3 + wv) * R * 1.45, Math.sin(a + .3 + wv) * R * 1.45, Math.cos(a + .1) * R * (1.7 + wv), Math.sin(a + .1) * R * (1.7 + wv));
+    X.stroke();
+  }
+  X.globalAlpha = .55; X.fillStyle = m.flash > t ? '#fff' : '#2a0b00';
+  X.beginPath(); X.arc(0, 0, R, 0, 6.283); X.fill(); X.globalAlpha = 1;
+  const er = R * .2, ey = -R * .22;
+  [-1, 1].forEach(sd => {
+    X.fillStyle = cg ? '#fff' : '#ffd23f'; X.beginPath(); X.ellipse(sd * R * .38, ey, er, er * .7, sd * .3, 0, 6.283); X.fill();
+    X.fillStyle = '#000'; X.beginPath(); X.ellipse(sd * R * .38, ey, er * .25, er * .6, 0, 0, 6.283); X.fill();
+  });
+  X.strokeStyle = cg ? '#fff' : '#ffd23f'; X.lineWidth = Math.max(1.5, R * .05); X.beginPath();
+  for (let i = 0; i <= 8; i++) X.lineTo(-R * .45 + i * R * .1125, R * .3 + (i % 2 ? R * .12 : 0) * (cg ? 1.6 : 1));
+  X.stroke();
+  if (cg){
+    const p = Math.max(0, Math.min(1, (m.next - t) / .8));
+    X.strokeStyle = 'rgba(255,60,40,.9)'; X.lineWidth = 3; X.beginPath(); X.arc(0, 0, R * (1.1 + p * 1.2), 0, 6.283); X.stroke();
+  }
+  if (m.hp < m.max){
+    X.fillStyle = 'rgba(0,0,0,.55)'; X.fillRect(-R, R * 1.25, R * 2, 5);
+    X.fillStyle = '#ffb02e'; X.fillRect(-R, R * 1.25, R * 2 * m.hp / m.max, 5);
+  }
+  X.restore();
+}
+function lampZones(W, H, t){
+  for (const s of D.shots){
+    if (s.tyaw == null) continue;
+    const P = proj(s.tyaw, s.tpitch, W, H);
+    if (P.depth < .15) continue;
+    const r = DODGE * fpx, p = 1 - (s.dist - .55) / (s.d0 - .55);
+    X.save(); X.strokeStyle = 'rgba(255,50,40,' + (.5 + .4 * Math.sin(t * 18)) + ')'; X.lineWidth = 3; X.setLineDash([10, 8]);
+    X.beginPath(); X.arc(P.x, P.y, r, 0, 6.283); X.stroke(); X.setLineDash([]);
+    X.fillStyle = 'rgba(255,50,40,.12)'; X.beginPath(); X.arc(P.x, P.y, r * Math.max(.05, p), 0, 6.283); X.fill();
+    X.restore();
+  }
+}
 
 function updCam(W, H){
   const o = gyro ? ori : {a:vyaw, b:90 + vpitch, g:0};
@@ -1660,9 +1847,10 @@ function proj(yaw, pitch, W, H){
 function dimReset(){
   Object.assign(D, {wave:0, time:0, kills:0, closed:0, between:false, nextWave:0, last:0, charge:0, gemsGot:0, fog:0, hint:{}});
   D.portals.length = D.mons.length = D.shots.length = D.queue.length = D.gems.length = 0;
-  blastUI();
+  lampReset(); blastUI();
 }
 function hudDim(){
+  if (LAMP) return lampHud();
   $('timer').textContent = 'Gelombang ' + D.wave;
   const b = D.mons.find(m => m.kind === 'boss');
   $('gEn').textContent = b ? 'Bos bermata' : 'Portal terbuka: ' + D.portals.filter(p => !p.fade).length;
@@ -1722,6 +1910,7 @@ function hurtMe(d){
   if (S.hp <= 0) S.mode === 'bug' ? finishBug() : finishDim();
 }
 function dimUpdate(dt){
+  if (LAMP) return lampUpdate(dt);
   const t = (D.time += dt), n = D.wave, cap = 3 + n;
   for (let i = D.queue.length - 1; i >= 0; i--) if (t >= D.queue[i].at){ const q = D.queue.splice(i, 1)[0]; openPortal(q.boss); }
 
@@ -1808,7 +1997,7 @@ function dimPick(wide){
     best = {e, kind, crit, block, x:P.x, y:P.y};
   };
   D.portals.forEach(p => { if (!p.fade) test(p, 'portal', .3, .5, 0, 1.5 * (.8 + .4 * p.grow)); });
-  D.mons.forEach(m => { if (!(m.kind === 'kedip' && m.tpYaw && D.time > m.tp - .3)) test(m, 'mon', .42, .46, -.1, KIND[m.kind].size); });
+  D.mons.forEach(m => { if (!(m.kind === 'kedip' && m.tpYaw && D.time > m.tp - .3)) test(m, 'mon', .42, .46, -.1, m.kind === 'lampu' ? lampSize(m) : KIND[m.kind].size); });
   D.shots.forEach(s => test(s, 'shot', .7, .7, 0, .35));
   D.gems.forEach(g => test(g, 'gem', .7, .7, 0, .45));
   return best;
@@ -1819,7 +2008,8 @@ function killMon(e, x, y, crit){
   const k = KIND[e.kind], pts = k.pts; S.pts += pts;
   sfx.die(); ring(x, y, e.kind === 'boss' ? 280 : e.kind === 'raksasa' ? 160 : 90, k.col); pop('+' + pts, crit);
   if (e.kind === 'belah') [-.07, .07].forEach(o => { const c = spawnMon({yaw:e.yaw + o, pitch:e.pitch, dist:e.dist + .2}, 'serpih'); c.born = D.time - .4; });
-  const drops = e.kind === 'boss' ? 3 : e.kind === 'raksasa' ? 1 : Math.random() < .3 ? 1 : 0;
+  if (e.kind === 'lampu') lampKilled(e);
+  const drops = LAMP ? 0 : e.kind === 'boss' ? 3 : e.kind === 'raksasa' ? 1 : Math.random() < .3 ? 1 : 0;
   for (let j = 0; j < drops; j++) D.gems.push({yaw:e.yaw + (j - (drops - 1) / 2) * .08, pitch:e.pitch + .02, dist:Math.max(e.dist, 3), born:D.time, seed:Math.random() * 9});
   if (e.kind === 'boss'){ banner('BOS TUMBANG!', 1600); buzz([80, 40, 160]); hudDim(); }
 }
@@ -1877,6 +2067,7 @@ function dimShoot(w){
   sparks(h.x, h.y, h.kind === 'portal' ? '180,110,255' : '255,60,80', 14);
   const xh = $('xh'); xh.classList.add('hit'); setTimeout(() => xh.classList.remove('hit'), 160);
   if (e.kind === 'boss'){ e.litT = Math.min(e.litT, D.time + .25); hudDim(); }
+  if (e.kind === 'lampu') e.aggro = D.time + 5;
   if (e.hp > 0){ pop(h.crit ? 'KRITIS' : 'KENA', h.crit); return; }
   if (h.kind === 'portal'){
     D.portals.splice(D.portals.indexOf(e), 1); D.closed++; S.pts += 50;
@@ -2045,7 +2236,7 @@ function dimDraw(W, H){
   updCam(W, H);
   const t = D.time, list = [];
   D.portals.forEach(p => list.push(['p', p, 1.5]));
-  D.mons.forEach(m => list.push(['m', m, KIND[m.kind].size]));
+  D.mons.forEach(m => list.push(['m', m, m.kind === 'lampu' ? lampSize(m) : KIND[m.kind].size]));
   D.shots.forEach(s => list.push(['s', s, .35]));
   D.gems.forEach(g => list.push(['g', g, .45]));
   list.sort((a, b) => b[1].dist - a[1].dist);
@@ -2056,7 +2247,7 @@ function dimDraw(W, H){
     if (!vis){ if (k === 'p' || k === 'm') off.push([k, e, P]); continue; }
     if (k === 'p') drawPortal(e, P.x, P.y, s, t);
     else if (k === 'm'){
-      drawMon(e, P.x, P.y, s, t);
+      if (e.kind === 'lampu') lampDraw(e, P.x, P.y, s, t); else drawMon(e, P.x, P.y, s, t);
       if (KIND[e.kind].melee && e.dist <= DANGER){
         const pulse = .5 + .5 * Math.sin(t * (e.lunge ? 22 : 9));
         bracket({x:P.x - s * .55, y:P.y - s * .6, w:s * 1.1, h:s * 1.2}, 'rgba(255,60,40,' + (.45 + .55 * pulse) + ')', e.lunge ? 4 : 2);
@@ -2079,6 +2270,7 @@ function dimDraw(W, H){
     g.addColorStop(0, 'rgba(10,0,24,0)'); g.addColorStop(1, 'rgba(10,0,24,' + D.fog + ')');
     X.fillStyle = g; X.fillRect(0, 0, W, H);
   }
+  if (LAMP) lampZones(W, H, t);
   off.forEach(([k, e, P]) => edgeArrow(P, W, H, k === 'p' ? '180,110,255' : KIND[e.kind].melee && e.dist <= DANGER ? '255,30,20' : '255,50,70', e));
   radar(W, H);
   const f = v => Math.round(v || 0);
@@ -2091,14 +2283,16 @@ function finishDim(){
   if (!S.run) return;
   S.run = false; sfx.lose();
   let best = 0;
-  try { best = +localStorage.getItem('ld-dim-best') || 0; if (S.pts > best) localStorage.setItem('ld-dim-best', S.pts); } catch(e){}
-  banner('KAMU TUMBANG<small>Gelombang ' + D.wave + '</small>', 1500);
+  const bk = LAMP ? 'ld-lamp-best' : 'ld-dim-best';
+  try { best = +localStorage.getItem(bk) || 0; if (S.pts > best) localStorage.setItem(bk, S.pts); } catch(e){}
+  banner('KAMU TUMBANG<small>' + (LAMP ? 'Lampu padam: ' + D.kills : 'Gelombang ' + D.wave) + '</small>', 1500);
   setTimeout(() => {
     $('oTitle').textContent = 'Skor ' + S.pts;
     $('oTitle').style.color = 'var(--y)';
-    $('oSub').textContent = 'Bertahan sampai gelombang ' + D.wave + '. ' + (S.pts > best ? 'Rekor baru!' : 'Rekor kamu: ' + best);
+    $('oSub').textContent = (LAMP ? 'Memadamkan ' + D.kills + ' lampu. ' : 'Bertahan sampai gelombang ' + D.wave + '. ') + (S.pts > best ? 'Rekor baru!' : 'Rekor kamu: ' + best);
     const acc = (S.shots ? Math.round(S.hits / S.shots * 100) : 0) + '%';
-    statTiles([[D.kills, 'Monster tumbang'], [D.closed, 'Portal ditutup'], [acc, 'Akurasi'], [S.heads, 'Tembakan kritis']]);
+    statTiles(LAMP ? [[D.kills, 'Lampu dipadamkan'], [D.closed, 'Lampu kerasukan'], [LP.dodged, 'Serangan dihindari'], [acc, 'Akurasi']]
+      : [[D.kills, 'Monster tumbang'], [D.closed, 'Portal ditutup'], [acc, 'Akurasi'], [S.heads, 'Tembakan kritis']]);
     stat('oStat', '');
     $('bAgain').disabled = false; $('bAgain').textContent = 'Main lagi';
     show('over');
@@ -2232,7 +2426,8 @@ $('ePick').addEventListener('click', ev => {
 });
 $('bDim').onclick = async () => {
   let en = 'bug'; try { en = localStorage.getItem('ld-enemy') || 'bug'; } catch(_){}
-  if (en === 'bug'){ startBug(); return; }
+  if (en === 'bug'){ LAMP = false; startBug(); return; }
+  LAMP = en === 'lamp';
   audio(); saveName();
   try {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
