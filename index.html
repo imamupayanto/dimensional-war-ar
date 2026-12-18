@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c1013">
+<title>Dimensional War AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--a:#ff3b1f;--c:#2ee6ff;--y:#ffd23f;--ink:#f3f6f7;--bg:#0c1013;--mut:#93a0a8;--pan:rgba(12,16,19,.6);--line:#2a343b;--card:#151b20}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 'Chakra Petch',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#cam,#fx{position:fixed;inset:0;width:100%;height:100%;display:none}
+#cam{object-fit:cover;background:#000}
+#fx{pointer-events:none;z-index:2}
+body.playing #cam,body.playing #fx{display:block}
+.screen{position:fixed;inset:0;display:none;z-index:5;overflow:auto}
+.screen.on{display:flex}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="fx"></canvas>
+<div id="hurt"></div>
+<div id="shfx"></div>
+
+<style>
+#menu,#lobby,#over{align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 0%,#4a1407 0%,var(--bg) 62%)}
+.wrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;margin:auto}
+h1{font-size:clamp(40px,12vw,58px);line-height:.92;font-weight:700;letter-spacing:-1px;position:relative}
+h1 span{color:var(--a);text-shadow:0 0 28px rgba(255,59,31,.55)}
+h1 svg{position:absolute;right:0;bottom:0;width:64px;height:64px;color:var(--a);opacity:.9}
+.sub{color:var(--mut)}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mut)}
+input,select{font:inherit;font-size:18px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.btn{font:inherit;font-weight:700;font-size:18px;border:0;border-radius:14px;padding:12px 14px;min-height:52px;color:var(--ink);background:#1d252b;cursor:pointer}
+.btn.pri{background:var(--a);color:#fff;box-shadow:0 8px 30px rgba(255,59,31,.35)}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn.dim{background:#5b21d6;color:#fff;box-shadow:0 8px 30px rgba(120,50,255,.35)}
+.btn.dim small{display:block;font-size:13px;font-weight:500;opacity:.85}
+.btn:disabled{opacity:.45}
+.btn:active{transform:scale(.98)}
+.row{display:flex;gap:10px}
+.row input{flex:1;letter-spacing:8px;text-align:center;font-weight:700}
+.row .btn{flex:none;padding:0 22px}
+.stat{min-height:1.5em;font-size:14px;color:var(--c)}
+.stat.bad{color:#ff8a7a}
+.how{background:#12181c;border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.how summary{color:var(--ink);font-weight:600;cursor:pointer;min-height:28px}
+.how ol{padding-left:18px;margin-top:8px;display:grid;gap:4px}
+</style>
+<section id="menu" class="screen on">
+  <div class="wrap">
+    <h1>DIMENSIONAL<br><span>WAR AR</span>
+      <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="28"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/></svg>
+    </h1>
+    <p class="sub">Perang laser AR pakai kamera HP: duel lawan temanmu, atau tutup retakan dimensi dan basmi monsternya.</p>
+    <label for="name">Nama kamu<input id="name" maxlength="12" placeholder="Pemain" autocomplete="nickname"></label>
+    <button id="bCreate" class="btn pri">Buat room</button>
+    <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" aria-label="Kode room"><button id="bJoin" class="btn">Gabung</button></div>
+    <button id="bDim" class="btn dim">Retakan Dimensi<small>Solo: tutup portal, lawan monster</small></button>
+    <button id="bSolo" class="btn ghost">Latihan bidik orang (60 detik)</button>
+    <p id="mStat" class="stat" role="status"></p>
+    <details class="how"><summary>Cara main</summary><ol>
+      <li>Dua pemain membuka halaman ini di HP masing-masing, sebaiknya di Wi-Fi yang sama.</li>
+      <li>Satu pemain menekan <b>Buat room</b>, pemain lain memasukkan kode 4 angkanya.</li>
+      <li>Arahkan crosshair ke badan lawan sampai kotaknya merah, lalu tembak. Tembakan ke kepala lebih sakit.</li>
+      <li>Peluru 6 butir dan terisi ulang otomatis. Perisai menahan tembakan 3 detik, jeda 15 detik, tapi kamu tidak bisa menembak saat perisai aktif.</li>
+      <li>Retakan Dimensi: pegang HP tegak lalu putar badan untuk mencari portal (lihat radar di kiri bawah). Tembak portal sampai tertutup, habisi monster sebelum mendekat, dan tangkis bola energi dengan perisai. Tembakan ke mata memberi kerusakan kritis.</li>
+      <li>Latihan bidik: bidik teman atau foto orang, kumpulkan skor dalam 60 detik.</li>
+      <li>Main di ruangan yang aman. Jangan berlari di tangga.</li>
+    </ol></details>
+  </div>
+</section>
+
+<style>
+.lbl{color:var(--mut);font-size:14px;text-align:center}
+.code{font-size:84px;font-weight:700;text-align:center;letter-spacing:10px;color:var(--a);line-height:1;text-shadow:0 0 28px rgba(255,59,31,.45)}
+.players{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;text-align:center}
+.players div{background:var(--card);border-radius:12px;padding:14px 8px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.players #pMe{border-bottom:3px solid var(--c)}
+.players #pEn{border-bottom:3px solid var(--a)}
+.players .vs{background:none!important;color:var(--a);font-weight:700}
+</style>
+<section id="lobby" class="screen">
+  <div class="wrap">
+    <p class="lbl">Kode room</p>
+    <div id="roomCode" class="code">----</div>
+    <p id="lStat" class="stat" role="status" style="text-align:center"></p>
+    <div class="players"><div id="pMe">Kamu</div><div class="vs">VS</div><div id="pEn">…</div></div>
+    <label for="target">Menang setelah
+      <select id="target"><option value="1">1 kill</option><option value="3" selected>3 kill</option><option value="5">5 kill</option></select>
+    </label>
+    <button id="bStart" class="btn pri" disabled>Mulai</button>
+    <button id="bLeave" class="btn ghost">Keluar</button>
+  </div>
+</section>
+
+<style>
+#game{z-index:4;flex-direction:column;justify-content:space-between;overflow:hidden;background:transparent}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start;padding:calc(10px + env(safe-area-inset-top)) 14px 0;text-shadow:0 1px 4px #000}
+.pl b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl.en{text-align:right}
+.bar{height:12px;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.3);margin-top:2px}
+.bar i{display:block;height:100%;width:100%;background:var(--c);transition:width .2s}
+.en .bar i{background:var(--a);margin-left:auto}
+.score{font-size:36px;font-weight:700;line-height:1;text-align:center;text-shadow:0 2px 8px #000}
+.score em{font-style:normal;color:var(--mut);margin:0 4px}
+.score small{display:block;font-size:15px;color:var(--y);margin-top:2px}
+.tag{display:none;font-size:11px;background:var(--c);color:#000;padding:1px 6px;border-radius:4px;margin-top:4px;font-weight:700;text-shadow:none}
+body.enshield .tag{display:inline-block}
+.quit{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top));transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:var(--pan);color:var(--ink);font:inherit;font-size:18px}
+#xh{position:fixed;left:50%;top:50%;width:88px;height:88px;margin:-44px 0 0 -44px;z-index:3;pointer-events:none;color:#fff;filter:drop-shadow(0 0 3px #000);transition:transform .1s,color .1s}
+#xh.lock{color:var(--a);transform:scale(.84)}
+#xh .hm{opacity:0;transition:opacity .12s}
+#xh.hit .hm{opacity:1}
+#lockTag{position:fixed;left:50%;top:calc(50% + 54px);transform:translateX(-50%);z-index:3;font-size:13px;font-weight:700;background:var(--a);color:#fff;padding:2px 10px;border-radius:6px;display:none}
+#lockTag.on{display:block}
+#lockTag.head{background:var(--y);color:#000}
+#banner{position:fixed;left:12px;right:12px;top:28%;z-index:6;text-align:center;font-size:44px;line-height:1.05;font-weight:700;text-shadow:0 3px 14px #000;pointer-events:none;opacity:0;transition:opacity .2s}
+#banner.on{opacity:1}
+#banner small{display:block;font-size:18px;font-weight:600;margin-top:6px}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:end;padding:0 14px calc(16px + env(safe-area-inset-bottom))}
+.fire{height:100px;border-radius:50px;border:3px solid rgba(255,255,255,.85);background:rgba(255,59,31,.88);color:#fff;font:inherit;font-weight:700;font-size:22px;box-shadow:0 0 30px rgba(255,59,31,.5);touch-action:none}
+.fire:active{transform:scale(.95);background:#ff6a4f}
+.side{position:relative;height:66px;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:var(--pan);color:var(--ink);font:inherit;font-weight:600;font-size:15px;overflow:hidden;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none}
+.side i{position:absolute;left:0;bottom:0;height:4px;background:var(--c);width:0}
+.side.busy::after{content:'';position:absolute;left:0;bottom:0;height:4px;background:var(--y);animation:fill 1.4s linear forwards}
+@keyframes fill{from{width:0}to{width:100%}}
+#ammo{display:flex;gap:3px;justify-content:center;margin-top:4px}
+#ammo b{width:7px;height:12px;border-radius:2px;background:var(--y)}
+#ammo b.x{background:rgba(255,255,255,.2)}
+#hurt{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px 50px rgba(255,0,0,.85)}
+#hurt.on{animation:hurt .55s ease-out}
+@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+#shfx{position:fixed;inset:0;z-index:3;pointer-events:none;display:none;box-shadow:inset 0 0 100px 30px rgba(46,230,255,.6)}
+body.shielded #shfx{display:block}
+body.shielded #bShield{border-color:var(--c);color:var(--c)}
+body.solo .en,body.solo #bShield,body.solo .score em,body.solo #sEn,body.dim .score em,body.dim #sEn{visibility:hidden}
+body.dim .en .bar i{background:#ff7a1e}
+</style>
+<section id="game" class="screen">
+  <div class="top">
+    <div class="pl me"><b id="gMe">Kamu</b><div class="bar"><i id="hpMe"></i></div></div>
+    <div class="score"><span id="sMe">0</span><em>:</em><span id="sEn">0</span><small id="timer"></small></div>
+    <div class="pl en"><b id="gEn">Lawan</b><div class="bar"><i id="hpEn"></i></div><span class="tag">PERISAI</span></div>
+  </div>
+  <button id="bQuit" class="quit" aria-label="Keluar ronde">✕</button>
+  <div id="xh"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="26" stroke-width="3"/><path d="M50 6v20M50 74v20M6 50h20M74 50h20"/><circle cx="50" cy="50" r="3" fill="currentColor" stroke="none"/><path class="hm" d="M28 28l11 11M72 28L61 39M28 72l11-11M72 72L61 61" stroke="#fff" stroke-width="6"/></svg></div>
+  <div id="lockTag">TERKUNCI</div>
+  <div id="banner"></div>
+  <div class="bottom">
+    <button id="bShield" class="side">Perisai<i id="shCd"></i></button>
+    <button id="bFire" class="fire">TEMBAK</button>
+    <button id="bReload" class="side">Isi ulang<span id="ammo"></span></button>
+  </div>
+</section>
+
+<style>
+#oTitle{font-size:60px;line-height:1;font-weight:700}
+#oSub{color:var(--mut);font-size:18px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats div{background:var(--card);border-radius:12px;padding:12px 14px}
+.stats b{display:block;font-size:30px;line-height:1.1}
+.stats span{color:var(--mut);font-size:13px}
+#load{z-index:9;background:rgba(8,10,12,.88);align-items:center;justify-content:center;text-align:center;padding:24px}
+.spin{width:48px;height:48px;border-radius:50%;border:4px solid #2a343b;border-top-color:var(--a);margin:0 auto 14px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<section id="over" class="screen">
+  <div class="wrap">
+    <h2 id="oTitle">MENANG!</h2>
+    <p id="oSub"></p>
+    <div id="oStats" class="stats"></div>
+    <p id="oStat" class="stat" role="status"></p>
+    <button id="bAgain" class="btn pri">Main lagi</button>
+    <button id="bMenu" class="btn ghost">Menu</button>
+  </div>
+</section>
+<div id="load" class="screen"><div><div class="spin"></div><p id="loadTxt">Menyiapkan…</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const V = $('cam'), C = $('fx'), X = C.getContext('2d');
+const PFX = 'ldar-imu-', MAXHP = 100, MAG = 6, SOLO_MS = 60000;
+let model = null, stream = null, peer = null, conn = null, ac = null, wl = null;
+let persons = [], detT = 0, detOn = false, joinTimer = 0;
+const fx = [];
+const S = {mode:'duel', host:false, name:'Pemain', en:'Lawan', hp:MAXHP, ehp:MAXHP, ms:0, es:0, ammo:MAG, rel:false,
+  sh:false, esh:false, shReady:0, alive:true, inv:0, run:false, target:3, shots:0, hits:0, heads:0, pts:0, end:0, againMe:false, againEn:false, mag:MAG, cd:15000};
+const D = {wave:0, time:0, portals:[], mons:[], shots:[], queue:[], kills:0, closed:0, between:false, nextWave:0, last:0};
+const ori = {a:0, b:90, g:0};
+let gyro = false, vyaw = 0, vpitch = 0;
+addEventListener('deviceorientation', e => { if (e.alpha == null) return; gyro = true; ori.a = e.alpha; ori.b = e.beta; ori.g = e.gamma; });
+
+/* ---------- UI helpers ---------- */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => { if (s.id !== 'load') s.classList.toggle('on', s.id === id); });
+  document.body.classList.toggle('playing', id === 'game');
+}
+function stat(el, t, bad){ $(el).textContent = t || ''; $(el).classList.toggle('bad', !!bad); }
+function loading(t){ if (t){ $('loadTxt').textContent = t; $('load').classList.add('on'); } else $('load').classList.remove('on'); }
+let bTimer = 0;
+function banner(html, ms){
+  const b = $('banner'); b.innerHTML = html; b.classList.add('on');
+  clearTimeout(bTimer); if (ms) bTimer = setTimeout(() => b.classList.remove('on'), ms);
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function buzz(p){ try { navigator.vibrate && navigator.vibrate(p); } catch(e){} }
+
+try { $('name').value = localStorage.getItem('ld-name') || ''; } catch(e){}
+function saveName(){
+  S.name = ($('name').value.trim() || 'Pemain').slice(0, 12);
+  try { localStorage.setItem('ld-name', S.name); } catch(e){}
+}
+
+/* ---------- Sound (synth, no files) ---------- */
+function audio(){
+  if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function tone(type, f1, f2, dur, vol){
+  if (!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  shot(){ tone('sawtooth', 1500, 160, .18, .22); tone('square', 2600, 700, .06, .07); },
+  hit(){ tone('square', 880, 1320, .08, .16); },
+  head(){ tone('square', 1320, 2200, .14, .2); },
+  hurt(){ tone('sawtooth', 170, 45, .35, .35); },
+  empty(){ tone('square', 220, 200, .04, .12); },
+  reload(){ tone('triangle', 300, 620, .12, .2); },
+  shield(){ tone('sine', 300, 900, .4, .25); },
+  block(){ tone('triangle', 1800, 900, .15, .2); },
+  beep(){ tone('sine', 880, 880, .12, .2); },
+  go(){ tone('sine', 1320, 1320, .25, .25); },
+  portal(){ tone('sine', 70, 260, .9, .28); tone('sawtooth', 55, 40, .7, .08); },
+  close(){ tone('sine', 1100, 60, .6, .3); },
+  die(){ tone('sawtooth', 420, 50, .32, .22); },
+  zap(){ tone('sine', 700, 280, .22, .12); },
+  roar(){ tone('sawtooth', 95, 40, 1.2, .3); tone('square', 60, 35, 1.2, .1); },
+  win(){ [0,1,2,3].forEach(i => setTimeout(() => tone('square', 523 * (1 + i * .25), 523 * (1 + i * .25), .16, .18), i * 130)); },
+  lose(){ [0,1,2].forEach(i => setTimeout(() => tone('triangle', 400 - i * 90, 380 - i * 90, .22, .2), i * 180)); }
+};
+
+/* ---------- Camera + AI ---------- */
+function waitVideo(){ return new Promise(r => { if (V.readyState >= 2) r(); else V.addEventListener('loadeddata', r, {once:true}); }); }
+async function prepare(needModel = true){
+  if (!stream){
+    loading('Meminta izin kamera…');
+    const pre = camPrecheck();
+    if (pre){ loading(); throw new Error(pre); }
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+      } catch(e1){
+        if (e1.name === 'NotAllowedError' || e1.name === 'SecurityError') throw e1;
+        stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+      }
+      V.srcObject = stream; await V.play().catch(() => {});
+    } catch(e){ loading(); stream = null; throw new Error(camMsg(e)); }
+  }
+  if (needModel && !model){
+    if (!window.cocoSsd || !window.tf){ loading(); throw new Error('AI pendeteksi gagal dimuat. Cek koneksi internet lalu muat ulang.'); }
+    loading('Memuat AI pendeteksi orang…');
+    try { await tf.setBackend('webgl'); } catch(e){}
+    await tf.ready();
+    model = await cocoSsd.load({base:'lite_mobilenet_v2'});
+    loading('Pemanasan AI…');
+    await waitVideo();
+    try { await model.detect(V); } catch(e){}
+  }
+  loading();
+  if (!detOn){ detOn = true; detLoop(); }
+}
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Telegram|TikTok|musical_ly|Twitter|; wv\)/i.test(navigator.userAgent);
+function camPrecheck(){
+  if (location.protocol === 'file:' || (!window.isSecureContext && location.protocol !== 'https:'))
+    return 'Halaman ini dibuka sebagai file langsung, bukan lewat link https. Upload ke GitHub Pages lalu buka link https://…github.io/… di Chrome atau Safari.';
+  let framed = false; try { framed = window.top !== window.self; } catch(e){ framed = true; }
+  if (framed) return 'Halaman terbuka di dalam pratinjau yang memblokir kamera. Buka link GitHub Pages langsung di Chrome atau Safari.';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return inApp ? 'Browser bawaan aplikasi ini (WA/IG/Telegram/dll) tidak mengizinkan kamera. Ketuk ⋮ lalu pilih "Buka di Chrome" atau "Buka di Safari".'
+                 : 'Browser ini tidak mendukung kamera. Buka di Chrome atau Safari versi terbaru.';
+  return '';
+}
+function camMsg(e){
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError')
+    return inApp ? 'Browser bawaan aplikasi ini memblokir kamera. Ketuk ⋮ lalu pilih "Buka di Chrome" atau "Buka di Safari".'
+      : 'Akses kamera diblokir. Chrome: ketuk ikon di kiri alamat web → Izin → Kamera → Izinkan, lalu muat ulang. iPhone: Pengaturan → Safari → Kamera → Izinkan.';
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Kamera tidak ditemukan di perangkat ini.';
+  if (n === 'NotReadableError' || n === 'TrackStartError') return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi kamera/video call lalu coba lagi.';
+  if (n === 'SecurityError') return 'Browser menolak kamera karena alasan keamanan. Buka link https GitHub Pages langsung di Chrome atau Safari.';
+  return 'Kamera gagal dibuka (' + (n || 'error') + ': ' + ((e && e.message) || '') + ').';
+}
+function stopCam(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; V.srcObject = null; }
+}
+async function detLoop(){
+  if (model && S.mode !== 'dim' && document.body.classList.contains('playing') && V.readyState >= 2 && !document.hidden){
+    try {
+      const p = await model.detect(V, 6, .45);
+      persons = p.filter(d => d.class === 'person');
+      detT = performance.now();
+    } catch(e){}
+  }
+  requestAnimationFrame(detLoop);
+}
+function mapBox(b){
+  const W = innerWidth, H = innerHeight, vw = V.videoWidth, vh = V.videoHeight;
+  if (!vw) return null;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  return {x:b[0] * s + ox, y:b[1] * s + oy, w:b[2] * s, h:b[3] * s};
+}
+function findLock(){
+  if (performance.now() - detT > 500) return null;
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  let best = null;
+  for (const p of persons){
+    const r = mapBox(p.bbox); if (!r) continue;
+    const m = r.w * .12;
+    if (cx > r.x + m && cx < r.x + r.w - m && cy > r.y && cy < r.y + r.h){
+      if (!best || r.w * r.h > best.w * best.h) best = r;
+    }
+  }
+  return best;
+}
+function isHead(r){ return innerHeight / 2 < r.y + r.h * .2; }
+
+/* ---------- Canvas effects ---------- */
+function size(){
+  const d = Math.min(devicePixelRatio || 1, 2);
+  C.width = Math.round(innerWidth * d); C.height = Math.round(innerHeight * d);
+  X.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', size); size();
+
+function bracket(r, col, lw){
+  const L = Math.min(r.w, r.h) * .18;
+  X.strokeStyle = col; X.lineWidth = lw; X.beginPath();
+  X.moveTo(r.x, r.y + L); X.lineTo(r.x, r.y); X.lineTo(r.x + L, r.y);
+  X.moveTo(r.x + r.w - L, r.y); X.lineTo(r.x + r.w, r.y); X.lineTo(r.x + r.w, r.y + L);
+  X.moveTo(r.x, r.y + r.h - L); X.lineTo(r.x, r.y + r.h); X.lineTo(r.x + L, r.y + r.h);
+  X.moveTo(r.x + r.w - L, r.y + r.h); X.lineTo(r.x + r.w, r.y + r.h); X.lineTo(r.x + r.w, r.y + r.h - L);
+  X.stroke();
+}
+function sparks(cx = innerWidth / 2, cy = innerHeight / 2, c = '255,210,63', n = 18){
+  const t = performance.now();
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * 6.283, v = 2 + Math.random() * 6;
+    fx.push({k:'p', t, l:450, x:cx, y:cy, vx:Math.cos(a) * v, vy:Math.sin(a) * v, c});
+  }
+}
+function pop(txt, head){ fx.push({k:'n', t:performance.now(), l:800, txt, head}); }
+function ring(x, y, r, c){ fx.push({k:'r', t:performance.now(), l:500, x, y, r, c}); }
+let shieldBar = 0;
+function frame(){
+  requestAnimationFrame(frame);
+  if (!document.body.classList.contains('playing')) return;
+  const W = innerWidth, H = innerHeight, now = performance.now();
+  X.clearRect(0, 0, W, H);
+
+  const dim = S.mode === 'dim';
+  const lock = dim ? null : findLock();
+  const fresh = !dim && now - detT < 500;
+  if (fresh){
+    for (const p of persons){
+      const r = mapBox(p.bbox); if (!r) continue;
+      const locked = lock && r.x === lock.x && r.y === lock.y;
+      const col = locked ? (S.esh && S.mode === 'duel' ? '#2ee6ff' : '#ff3b1f') : 'rgba(255,255,255,.6)';
+      bracket(r, col, locked ? 4 : 2);
+      if (locked){
+        X.setLineDash([6, 6]); X.strokeStyle = 'rgba(255,210,63,.7)'; X.lineWidth = 1.5;
+        X.beginPath(); X.moveTo(r.x, r.y + r.h * .2); X.lineTo(r.x + r.w, r.y + r.h * .2); X.stroke(); X.setLineDash([]);
+      }
+    }
+  }
+  const canAct = S.run && S.alive;
+  let on = !!lock && canAct, hd = !!lock && isHead(lock), txt = hd ? 'KEPALA' : 'TERKUNCI';
+  if (dim){
+    const dt = Math.min(.05, (now - (D.last || now)) / 1000); D.last = now;
+    if (S.run && !document.hidden) dimUpdate(dt);
+    dimDraw(W, H);
+    const pk = canAct ? dimPick() : null;
+    on = !!pk; hd = !!pk && pk.crit;
+    txt = !pk ? '' : pk.kind === 'portal' ? (hd ? 'INTI PORTAL' : 'PORTAL') : pk.kind === 'shot' ? 'BOLA ENERGI' : hd ? 'MATA' : 'TERKUNCI';
+  }
+  $('xh').classList.toggle('lock', on);
+  const tag = $('lockTag');
+  tag.classList.toggle('on', on);
+  tag.classList.toggle('head', hd);
+  tag.textContent = txt;
+
+  for (let i = fx.length - 1; i >= 0; i--){
+    const e = fx[i], age = now - e.t;
+    if (age > e.l){ fx.splice(i, 1); continue; }
+    const a = 1 - age / e.l;
+    if (e.k === 'b'){
+      X.save(); X.globalAlpha = a; X.shadowColor = '#ff3b1f'; X.shadowBlur = 24;
+      X.strokeStyle = '#ff3b1f'; X.lineWidth = 9 * a + 2;
+      X.beginPath(); X.moveTo(W * .5, H + 10); X.lineTo(W / 2, H / 2); X.stroke();
+      X.strokeStyle = '#fff'; X.lineWidth = 3 * a + 1; X.stroke();
+      X.fillStyle = 'rgba(255,220,180,' + a + ')'; X.beginPath(); X.arc(W / 2, H / 2, 16 * a + 4, 0, 6.283); X.fill();
+      X.restore();
+    } else if (e.k === 'p'){
+      e.x += e.vx; e.y += e.vy; e.vy += .18;
+      X.fillStyle = 'rgba(' + (e.c || '255,210,63') + ',' + a + ')'; X.fillRect(e.x - 2, e.y - 2, 4, 4);
+    } else if (e.k === 'r'){
+      X.strokeStyle = 'rgba(' + e.c + ',' + a + ')'; X.lineWidth = 5 * a + 1;
+      X.beginPath(); X.arc(e.x, e.y, e.r * (1.4 - a), 0, 6.283); X.stroke();
+    } else if (e.k === 'n'){
+      X.save(); X.globalAlpha = a; X.font = '700 ' + (e.head ? 30 : 26) + 'px "Chakra Petch",sans-serif';
+      X.textAlign = 'center'; X.fillStyle = e.head ? '#ffd23f' : '#fff'; X.shadowColor = '#000'; X.shadowBlur = 6;
+      X.fillText(e.txt, W / 2 + 60, H / 2 - 40 - age * .06); X.restore();
+    }
+  }
+
+  if (S.mode !== 'solo'){
+    const left = Math.max(0, S.shReady - Date.now());
+    const pct = S.sh ? 100 : (left ? 100 - left / (S.cd / 100) : 100);
+    if (pct !== shieldBar){ shieldBar = pct; $('shCd').style.width = pct + '%'; }
+  }
+  if (S.mode === 'solo' && S.run){
+    const left = Math.max(0, S.end - Date.now());
+    $('timer').textContent = Math.ceil(left / 1000) + ' dtk';
+    if (!left) finishSolo();
+  }
+}
+requestAnimationFrame(frame);
+
+/* ---------- HUD ---------- */
+function ammoUI(){
+  let h = '';
+  for (let i = 0; i < S.mag; i++) h += '<b class="' + (i < S.ammo ? '' : 'x') + '"></b>';
+  $('ammo').innerHTML = h;
+}
+function hud(){
+  $('gMe').textContent = S.name;
+  $('gEn').textContent = S.en;
+  $('hpMe').style.width = (S.hp / MAXHP * 100) + '%';
+  $('hpEn').style.width = (S.ehp / MAXHP * 100) + '%';
+  $('sMe').textContent = S.mode === 'duel' ? S.ms : S.pts;
+  $('sEn').textContent = S.es;
+  if (S.mode === 'duel') $('timer').textContent = 'Target ' + S.target;
+  if (S.mode === 'dim') hudDim();
+  document.body.classList.toggle('enshield', S.esh && S.mode === 'duel');
+  ammoUI();
+}
+
+/* ---------- Game flow ---------- */
+async function wake(){ try { wl = await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.classList.contains('playing')) wake(); });
+
+let cdTimers = [];
+function clearCd(){ cdTimers.forEach(clearTimeout); cdTimers = []; }
+function begin(){
+  clearCd(); dimReset();
+  const mag = S.mode === 'dim' ? 10 : MAG;
+  Object.assign(S, {mag, cd: S.mode === 'dim' ? 12000 : 15000, hp:MAXHP, ehp:MAXHP, ms:0, es:0, ammo:mag, rel:false, sh:false, esh:false, shReady:0, alive:true, inv:0,
+    run:false, shots:0, hits:0, heads:0, pts:0, againMe:false, againEn:false});
+  document.body.classList.toggle('solo', S.mode === 'solo');
+  document.body.classList.toggle('dim', S.mode === 'dim');
+  document.body.classList.remove('shielded', 'enshield');
+  $('bReload').classList.remove('busy');
+  $('timer').textContent = S.mode === 'solo' ? '60 dtk' : '';
+  show('game'); hud(); wake();
+  try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch(e){}
+  [3, 2, 1].forEach((n, i) => cdTimers.push(setTimeout(() => { banner(n + '<small>' + ({solo:'Bidik orang di depanmu', dim:'Pegang HP tegak, siap berputar', duel:'Siap-siap, cari lawan!'}[S.mode]) + '</small>'); sfx.beep(); }, i * 1000)));
+  cdTimers.push(setTimeout(() => {
+    banner('MULAI!', 700); sfx.go(); buzz(80);
+    S.run = true;
+    if (S.mode === 'solo') S.end = Date.now() + SOLO_MS;
+    if (S.mode === 'dim'){
+      startWave(1);
+      if (!gyro) banner('Giroskop tidak terdeteksi<small>Di komputer: pakai tombol panah untuk menoleh</small>', 2500);
+    }
+  }, 3000));
+}
+function fire(){
+  audio();
+  if (!S.run || !S.alive) return;
+  if (S.sh){ banner('<small>Perisai aktif, tidak bisa menembak</small>', 700); return; }
+  if (S.rel) return;
+  if (S.ammo <= 0){ sfx.empty(); reload(); return; }
+  S.ammo--; S.shots++;
+  sfx.shot(); buzz(25);
+  fx.push({k:'b', t:performance.now(), l:170});
+  if (S.mode === 'dim'){ dimShoot(); hud(); if (S.ammo === 0) setTimeout(reload, 250); return; }
+  const r = findLock();
+  if (r){
+    const head = isHead(r), dmg = head ? 34 : 20;
+    S.hits++; if (head) S.heads++;
+    head ? sfx.head() : sfx.hit();
+    sparks();
+    fx.push({k:'n', t:performance.now(), l:800, txt:(head ? 'KEPALA ' : '') + (S.mode === 'solo' ? '+' + (head ? 25 : 10) : '-' + dmg), head});
+    const xh = $('xh'); xh.classList.add('hit'); setTimeout(() => xh.classList.remove('hit'), 160);
+    if (S.mode === 'duel') send({t:'hit', d:dmg, h:head});
+    else S.pts += head ? 25 : 10;
+  }
+  hud();
+  if (S.ammo === 0) setTimeout(reload, 250);
+}
+function reload(){
+  if (S.rel || S.ammo === S.mag || !S.run) return;
+  S.rel = true; sfx.reload();
+  const b = $('bReload'); b.classList.remove('busy'); void b.offsetWidth; b.classList.add('busy');
+  setTimeout(() => { S.rel = false; S.ammo = S.mag; b.classList.remove('busy'); sfx.reload(); hud(); }, 1400);
+}
+function shield(){
+  audio();
+  if (!S.run || !S.alive || S.mode === 'solo' || S.sh) return;
+  if (Date.now() < S.shReady){ banner('<small>Perisai belum siap</small>', 600); return; }
+  S.sh = true; S.shReady = Date.now() + S.cd;
+  sfx.shield(); buzz(40);
+  document.body.classList.add('shielded'); sendState();
+  setTimeout(() => { S.sh = false; document.body.classList.remove('shielded'); sendState(); }, 3000);
+}
+function takeHit(d, h){
+  if (!S.run || !S.alive || Date.now() < S.inv) return;
+  if (S.sh){ send({t:'blk'}); sfx.block(); return; }
+  S.hp = Math.max(0, S.hp - d);
+  sfx.hurt(); buzz(h ? [70, 40, 140] : 100);
+  const hu = $('hurt'); hu.classList.remove('on'); void hu.offsetWidth; hu.classList.add('on');
+  sendState(); hud();
+  if (S.hp > 0) return;
+  S.alive = false; S.es++;
+  send({t:'dead'}); hud();
+  if (S.es >= S.target){ finishDuel(false); return; }
+  banner('KAMU TUMBANG<small>Bangkit dalam 3 detik</small>');
+  setTimeout(() => {
+    if (!S.run) return;
+    S.hp = MAXHP; S.alive = true; S.inv = Date.now() + 2000;
+    sendState(); hud(); banner('KEMBALI BERTARUNG<small>Kebal 2 detik</small>', 1200); sfx.go();
+  }, 3000);
+}
+function statTiles(list){
+  const acc = (S.shots ? Math.round(S.hits / S.shots * 100) : 0) + '%';
+  list = list || [[S.shots, 'Tembakan'], [S.hits, 'Kena'], [acc, 'Akurasi'], [S.heads, 'Kena kepala']];
+  $('oStats').innerHTML = list.map(([v, l]) => '<div><b>' + esc(v) + '</b><span>' + esc(l) + '</span></div>').join('');
+}
+function finishDuel(win){
+  S.run = false; clearCd();
+  banner(win ? 'MENANG!' : 'KALAH', 1400);
+  win ? sfx.win() : sfx.lose();
+  setTimeout(() => {
+    $('oTitle').textContent = win ? 'MENANG!' : 'KALAH';
+    $('oTitle').style.color = win ? 'var(--y)' : 'var(--a)';
+    $('oSub').textContent = S.ms + ' : ' + S.es + ' melawan ' + S.en;
+    statTiles();
+    stat('oStat', '');
+    $('bAgain').disabled = false; $('bAgain').textContent = 'Main lagi';
+    show('over');
+  }, 1500);
+}
+function finishSolo(){
+  if (!S.run) return;
+  S.run = false; sfx.win();
+  let best = 0;
+  try { best = +localStorage.getItem('ld-best') || 0; if (S.pts > best) localStorage.setItem('ld-best', S.pts); } catch(e){}
+  banner('WAKTU HABIS', 1400);
+  setTimeout(() => {
+    $('oTitle').textContent = 'Skor ' + S.pts;
+    $('oTitle').style.color = 'var(--y)';
+    $('oSub').textContent = S.pts > best ? 'Rekor baru!' : 'Rekor kamu: ' + best;
+    statTiles();
+    stat('oStat', '');
+    $('bAgain').disabled = false; $('bAgain').textContent = 'Main lagi';
+    show('over');
+  }, 1500);
+}
+
+/* ---------- Retakan Dimensi (solo AR, giroskop) ---------- */
+const R3 = d => d * Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const KIND = {
+  kroco:{size:.7, hp:1, spd:1.0, pts:10, col:'255,40,60'},
+  shoot:{size:1.0, hp:2, spd:.7, pts:25, col:'46,230,255'},
+  boss:{size:2.2, hp:20, spd:.35, pts:300, col:'255,120,30'}
+};
+const EYES = {
+  kroco:[[-.11,-.1,.06],[.11,-.1,.06]],
+  shoot:[[0,-.08,.14]],
+  boss:[[-.18,-.14,.07],[.18,-.14,.07],[0,-.24,.1],[-.09,0,.045],[.09,0,.045]]
+};
+let M = [[1,0,0],[0,1,0],[0,0,1]], camYaw = 0, scrA = 0, fpx = 800;
+
+function updCam(W, H){
+  const o = gyro ? ori : {a:vyaw, b:90 + vpitch, g:0};
+  const a = R3(o.a), b = R3(o.b), g = R3(o.g);
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  // device -> world: Rz(alpha) * Rx(beta) * Ry(gamma)
+  M = [[ca*cg - sa*sb*sg, -sa*cb, ca*sg + sa*sb*cg],
+       [sa*cg + ca*sb*sg,  ca*cb, sa*sg - ca*sb*cg],
+       [-cb*sg,            sb,    cb*cg]];
+  camYaw = Math.atan2(-M[0][2], -M[1][2]);
+  scrA = R3((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+  fpx = Math.max(W, H) / 2 / Math.tan(.57);
+}
+function proj(yaw, pitch, W, H){
+  const cp = Math.cos(pitch), d0 = cp * Math.sin(yaw), d1 = cp * Math.cos(yaw), d2 = Math.sin(pitch);
+  const x = M[0][0]*d0 + M[1][0]*d1 + M[2][0]*d2;
+  const y = M[0][1]*d0 + M[1][1]*d1 + M[2][1]*d2;
+  const z = M[0][2]*d0 + M[1][2]*d1 + M[2][2]*d2;
+  const c = Math.cos(scrA), s = Math.sin(scrA), sx = x*c - y*s, sy = x*s + y*c, depth = -z, dd = Math.max(depth, .001);
+  return {depth, sx, sy, x: W/2 + sx / dd * fpx, y: H/2 - sy / dd * fpx};
+}
+function dimReset(){
+  Object.assign(D, {wave:0, time:0, kills:0, closed:0, between:false, nextWave:0, last:0});
+  D.portals.length = D.mons.length = D.shots.length = D.queue.length = 0;
+}
+function hudDim(){
+  $('timer').textContent = 'Gelombang ' + D.wave;
+  const b = D.mons.find(m => m.kind === 'boss');
+  $('gEn').textContent = b ? 'Raksasa' : 'Portal terbuka: ' + D.portals.filter(p => !p.fade).length;
+  $('hpEn').style.width = b ? (b.hp / b.max * 100) + '%' : '0%';
+}
+function startWave(n){
+  D.wave = n; D.between = false;
+  const boss = n % 5 === 0;
+  const pc = boss ? 1 : Math.min(1 + Math.floor((n + 1) / 2), 4);
+  for (let i = 0; i < pc; i++) D.queue.push({at: D.time + 1 + i * 1.8, boss});
+  banner('GELOMBANG ' + n + '<small>' + (boss ? 'Sesuatu yang besar mendekat…' : pc + ' retakan akan terbuka di sekitarmu') + '</small>', 1800);
+  if (boss) sfx.roar();
+  hudDim();
+}
+function openPortal(boss){
+  let yaw = camYaw + rnd(-.4, .4);
+  if (!(D.wave === 1 && !D.portals.length && !D.closed)){
+    for (let k = 0; k < 10; k++){
+      yaw = camYaw + rnd(-2.7, 2.7);
+      if (D.portals.every(p => Math.abs(wrap(p.yaw - yaw)) > .6)) break;
+    }
+  }
+  const n = D.wave, hp = boss ? 10 : 3 + Math.floor(n / 2);
+  D.portals.push({yaw, pitch:rnd(-.08, .15), dist: boss ? 7 : 5.5, hp, max:hp, born:D.time, next:D.time + 1.2,
+    quota: boss ? 5 : 3 + n, spawned:0, boss, seed:Math.random() * 99, flash:0, fade:0});
+  sfx.portal(); buzz(30); hudDim();
+}
+function spawnMon(p, kind){
+  const k = KIND[kind], n = D.wave, hp = k.hp + (kind === 'boss' ? n * 2 : 0);
+  D.mons.push({kind, yaw:p.yaw + rnd(-.05, .05), pitch:p.pitch, dist:p.dist - .2, hp, max:hp, born:D.time,
+    seed:Math.random() * 99, flash:0, glitch:0, spd:k.spd * (1 + n * .06) * rnd(.85, 1.15), next:D.time + rnd(2, 3), charge:false});
+  p.spawned++;
+  if (kind === 'boss') hudDim();
+}
+function hurtMe(d){
+  if (!S.run) return;
+  if (S.sh){ sfx.block(); S.pts += 5; sparks(innerWidth / 2, innerHeight / 2, '46,230,255', 14); hud(); return; }
+  S.hp = Math.max(0, S.hp - d); sfx.hurt(); buzz(120);
+  const hu = $('hurt'); hu.classList.remove('on'); void hu.offsetWidth; hu.classList.add('on');
+  hud();
+  if (S.hp <= 0) finishDim();
+}
+function dimUpdate(dt){
+  const t = (D.time += dt), n = D.wave, cap = 3 + n;
+  for (let i = D.queue.length - 1; i >= 0; i--) if (t >= D.queue[i].at){ const q = D.queue.splice(i, 1)[0]; openPortal(q.boss); }
+
+  for (let i = D.portals.length - 1; i >= 0; i--){
+    const p = D.portals[i];
+    if (p.fade){ if (t > p.fade){ D.portals.splice(i, 1); hudDim(); } continue; }
+    if (t >= p.next && p.spawned < p.quota && D.mons.length < cap){
+      const kind = p.boss && !p.spawned ? 'boss' : Math.random() < Math.min(.45, .08 + n * .06) ? 'shoot' : 'kroco';
+      spawnMon(p, kind);
+      p.next = t + Math.max(1.2, 3.4 - n * .18) * rnd(.8, 1.2);
+    }
+    if (p.spawned >= p.quota){ p.fade = t + 1.5; hudDim(); }
+  }
+
+  for (let i = D.mons.length - 1; i >= 0; i--){
+    const m = D.mons[i], age = t - m.born, w = Math.sin(t * 1.7 + m.seed);
+    if (Math.random() < dt * .3) m.glitch = t + rnd(.15, .4);
+    m.pitch += (0 - m.pitch) * dt * .4;
+    if (m.kind === 'kroco'){
+      m.dist -= m.spd * dt; m.yaw += w * .35 * dt;
+      if (m.dist <= 1){ D.mons.splice(i, 1); hurtMe(12); continue; }
+    } else {
+      const stop = m.kind === 'boss' ? 4.6 : 3.3;
+      if (m.dist > stop) m.dist -= m.spd * dt; else m.yaw += w * (m.kind === 'boss' ? .12 : .3) * dt;
+      m.charge = age > 1 && t > m.next - .7;
+      if (age > 1 && t >= m.next){
+        const spread = m.kind === 'boss' ? [-.14, 0, .14] : [0];
+        spread.forEach(o => D.shots.push({yaw:m.yaw + o, pitch:m.pitch + .02, dist:m.dist - .3,
+          spd: m.kind === 'boss' ? 2.4 : 2.1 + n * .05, dmg: m.kind === 'boss' ? 12 : 9, col:KIND[m.kind].col}));
+        sfx.zap();
+        m.next = t + (m.kind === 'boss' ? 2.6 : Math.max(1.8, 3 - n * .08)) * rnd(.85, 1.15);
+        if (m.kind === 'boss' && Math.random() < .5 && D.mons.length < cap)
+          spawnMon({yaw:m.yaw + rnd(-.3, .3), pitch:m.pitch, dist:m.dist, spawned:0}, 'kroco');
+      }
+    }
+  }
+
+  for (let i = D.shots.length - 1; i >= 0; i--){
+    const s = D.shots[i]; s.dist -= s.spd * dt;
+    if (s.dist <= .55){ D.shots.splice(i, 1); hurtMe(s.dmg); }
+  }
+
+  if (!S.run) return;
+  if (!D.between && !D.queue.length && !D.portals.length && !D.mons.length && !D.shots.length){
+    D.between = true; D.nextWave = t + 3.5;
+    const bonus = 100 * n; S.pts += bonus; S.hp = Math.min(MAXHP, S.hp + 15); hud();
+    banner('GELOMBANG ' + n + ' BERSIH<small>+' + bonus + ' poin · +15 darah</small>', 2200); sfx.win();
+  }
+  if (D.between && t >= D.nextWave) startWave(n + 1);
+}
+function dimPick(){
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
+  let best = null;
+  const test = (e, kind, rx, ry, eyeY, sizeM) => {
+    const P = proj(e.yaw, e.pitch, W, H);
+    if (P.depth < .15) return;
+    const s = sizeM * fpx / e.dist, dx = (cx - P.x) / (s * rx), dy = (cy - P.y) / (s * ry);
+    if (dx * dx + dy * dy > 1 || (best && best.e.dist < e.dist)) return;
+    const crit = kind !== 'shot' && Math.hypot((cx - P.x) / s, (cy - P.y) / s - eyeY) < (kind === 'portal' ? .1 : .15);
+    best = {e, kind, crit, x:P.x, y:P.y};
+  };
+  D.portals.forEach(p => { if (!p.fade) test(p, 'portal', .3, .5, 0, 1.5); });
+  D.mons.forEach(m => test(m, 'mon', .42, .46, -.1, KIND[m.kind].size));
+  D.shots.forEach(s => test(s, 'shot', .7, .7, 0, .35));
+  return best;
+}
+function dimShoot(){
+  const h = dimPick();
+  if (!h) return;
+  S.hits++;
+  const e = h.e;
+  if (h.kind === 'shot'){
+    D.shots.splice(D.shots.indexOf(e), 1); S.pts += 5; sfx.hit(); sparks(h.x, h.y, e.col, 12); pop('+5'); return;
+  }
+  e.hp -= h.crit ? 2 : 1; e.flash = D.time + .12;
+  if (h.crit) S.heads++;
+  h.crit ? sfx.head() : sfx.hit();
+  sparks(h.x, h.y, h.kind === 'portal' ? '180,110,255' : '255,60,80', 14);
+  const xh = $('xh'); xh.classList.add('hit'); setTimeout(() => xh.classList.remove('hit'), 160);
+  if (e.hp > 0){ if (e.kind === 'boss') hudDim(); pop(h.crit ? 'KRITIS' : 'KENA', h.crit); return; }
+  if (h.kind === 'portal'){
+    D.portals.splice(D.portals.indexOf(e), 1); D.closed++; S.pts += 50;
+    sfx.close(); ring(h.x, h.y, 150, '180,110,255'); pop('PORTAL TERTUTUP +50', true); buzz(60); hudDim();
+  } else {
+    D.mons.splice(D.mons.indexOf(e), 1); D.kills++;
+    const pts = KIND[e.kind].pts; S.pts += pts;
+    sfx.die(); ring(h.x, h.y, e.kind === 'boss' ? 280 : 90, KIND[e.kind].col); pop('+' + pts, h.crit);
+    if (e.kind === 'boss'){ banner('RAKSASA TUMBANG!', 1600); buzz([80, 40, 160]); hudDim(); }
+  }
+}
+function drawPortal(p, x, y, s, t){
+  const open = Math.min(1, (t - p.born) / .8) * (p.fade ? Math.max(0, (p.fade - t) / 1.5) : 1);
+  if (open <= 0) return;
+  const rx = s * .3 * open, ry = s * .5 * Math.min(1, open * 1.3);
+  X.save(); X.translate(x, y);
+  const gl = X.createRadialGradient(0, 0, 0, 0, 0, ry * 1.6);
+  gl.addColorStop(0, 'rgba(140,60,255,.45)'); gl.addColorStop(1, 'rgba(140,60,255,0)');
+  X.fillStyle = gl; X.beginPath(); X.ellipse(0, 0, rx * 2.2, ry * 1.6, 0, 0, 6.283); X.fill();
+  X.strokeStyle = 'rgba(46,230,255,.55)'; X.lineWidth = Math.max(1, s * .008);
+  for (let i = 0; i < 6; i++){
+    const a0 = p.seed + i * 1.05;
+    let px = Math.cos(a0) * rx, py = Math.sin(a0) * ry;
+    X.beginPath(); X.moveTo(px, py);
+    for (let j = 1; j < 4; j++){
+      px += Math.cos(a0 + Math.sin(p.seed * j + i) * .6) * s * .09;
+      py += Math.sin(a0 + Math.cos(p.seed + j * i) * .6) * s * .09;
+      X.lineTo(px, py);
+    }
+    X.stroke();
+  }
+  const path = new Path2D();
+  for (let j = 0; j <= 40; j++){
+    const a = j / 40 * 6.283, nz = 1 + .13 * Math.sin(j * 7.3 + t * 5 + p.seed) + .07 * Math.sin(j * 3.1 - t * 7);
+    const px = Math.cos(a) * rx * nz, py = Math.sin(a) * ry * nz;
+    j ? path.lineTo(px, py) : path.moveTo(px, py);
+  }
+  path.closePath();
+  const g = X.createRadialGradient(0, 0, 0, 0, 0, Math.max(ry, 1));
+  g.addColorStop(0, '#000'); g.addColorStop(.55, '#1a0530'); g.addColorStop(1, '#8d3bff');
+  X.fillStyle = g; X.fill(path);
+  X.shadowColor = '#2ee6ff'; X.shadowBlur = 18;
+  X.strokeStyle = p.flash > t ? '#fff' : '#7ff3ff'; X.lineWidth = Math.max(2, s * .02); X.stroke(path);
+  X.shadowBlur = 0;
+  X.save(); X.clip(path); X.strokeStyle = 'rgba(190,130,255,.45)'; X.lineWidth = Math.max(1, s * .012);
+  for (let i = 0; i < 4; i++){ X.beginPath(); X.ellipse(0, 0, rx * (.3 + i * .18), ry * (.3 + i * .18), t * (1.5 + i * .4) + i, 0, 3.6); X.stroke(); }
+  X.restore();
+  if (p.hp < p.max){
+    X.fillStyle = 'rgba(0,0,0,.55)'; X.fillRect(-rx, ry + 10, rx * 2, 5);
+    X.fillStyle = '#b46eff'; X.fillRect(-rx, ry + 10, rx * 2 * p.hp / p.max, 5);
+  }
+  X.restore();
+}
+function drawMon(m, x, y, s, t){
+  const k = Math.min(1, (t - m.born) / .6), cfg = KIND[m.kind], gl = m.glitch > t;
+  X.save();
+  X.translate(x + (gl ? rnd(-.08, .08) * s : 0), y + Math.sin(t * 2 + m.seed) * s * .04);
+  X.scale(k, k);
+  X.globalAlpha = gl ? rnd(.45, .8) : .96;
+  const au = X.createRadialGradient(0, 0, s * .1, 0, 0, s * .8);
+  au.addColorStop(0, 'rgba(' + cfg.col + ',.28)'); au.addColorStop(1, 'rgba(' + cfg.col + ',0)');
+  X.fillStyle = au; X.beginPath(); X.arc(0, 0, s * .8, 0, 6.283); X.fill();
+  X.strokeStyle = 'rgba(20,6,28,.92)'; X.lineCap = 'round'; X.lineWidth = Math.max(2, s * .045);
+  for (let i = 0; i < 5; i++){
+    const bx = (i - 2) * s * .13;
+    X.beginPath(); X.moveTo(bx, s * .2);
+    X.quadraticCurveTo(bx + Math.sin(t * 3 + i + m.seed) * s * .2, s * .45, bx + Math.sin(t * 2 + i * 2) * s * .25, s * .66 + Math.sin(t * 4 + i) * s * .05);
+    X.stroke();
+  }
+  const N = m.kind === 'boss' ? 22 : 14, body = new Path2D();
+  for (let j = 0; j <= N; j++){
+    const a = j / N * 6.283, sp = j % 2 ? 1 : (m.kind === 'kroco' ? 1.38 : 1.18);
+    const r = s * .36 * sp * (1 + .07 * Math.sin(t * 6 + j * 1.3 + m.seed));
+    j ? body.lineTo(Math.cos(a) * r, Math.sin(a) * r * 1.1) : body.moveTo(Math.cos(a) * r, Math.sin(a) * r * 1.1);
+  }
+  body.closePath();
+  if (gl){ X.save(); X.translate(s * .05, 0); X.fillStyle = 'rgba(' + cfg.col + ',.35)'; X.fill(body); X.restore(); }
+  const bg = X.createRadialGradient(0, -s * .12, s * .02, 0, 0, s * .45);
+  bg.addColorStop(0, '#3a1450'); bg.addColorStop(1, '#06020a');
+  X.fillStyle = bg; X.fill(body);
+  X.strokeStyle = m.flash > t ? '#fff' : 'rgba(' + cfg.col + ',.75)'; X.lineWidth = Math.max(1.5, s * .018); X.stroke(body);
+  if (m.flash > t){ X.fillStyle = 'rgba(255,255,255,.55)'; X.fill(body); }
+  const mw = s * (m.kind === 'boss' ? .26 : .17), my = s * (m.kind === 'boss' ? .1 : .08), op = .5 + .5 * Math.sin(t * 5 + m.seed);
+  X.fillStyle = '#2a0006'; X.beginPath(); X.ellipse(0, my, mw, s * .045 + op * s * .03, 0, 0, 6.283); X.fill();
+  X.fillStyle = '#e9e1d6'; X.beginPath();
+  for (let i = 0, tn = 7; i < tn; i++){
+    const tx = -mw + (i + .5) * mw * 2 / tn, tw = mw / tn;
+    X.moveTo(tx - tw, my - s * .03); X.lineTo(tx, my + s * .025); X.lineTo(tx + tw, my - s * .03);
+  }
+  X.fill();
+  const eyeCol = m.charge ? '#ffffff' : 'rgb(' + cfg.col + ')';
+  X.shadowColor = 'rgb(' + cfg.col + ')'; X.shadowBlur = s * (m.charge ? .3 : .12);
+  for (const [ex, ey, er] of EYES[m.kind]){
+    const rr = s * er * (m.charge ? 1.25 : 1), bl = Math.sin(t * .9 + m.seed + ex * 9) > .97 ? .15 : 1;
+    X.fillStyle = eyeCol; X.beginPath(); X.ellipse(ex * s, ey * s, rr, rr * .75 * bl, 0, 0, 6.283); X.fill();
+    X.fillStyle = '#000'; X.beginPath(); X.ellipse(ex * s, ey * s, rr * .22, rr * .62 * bl, 0, 0, 6.283); X.fill();
+  }
+  X.restore();
+}
+function drawShot(e, x, y, s){
+  const g = X.createRadialGradient(x, y, 0, x, y, s * .6);
+  g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(' + e.col + ',.95)'); g.addColorStop(1, 'rgba(' + e.col + ',0)');
+  X.fillStyle = g; X.beginPath(); X.arc(x, y, s * .6, 0, 6.283); X.fill();
+}
+function edgeArrow(P, W, H, c, e){
+  let dx = P.sx, dy = -P.sy;
+  if (Math.hypot(dx, dy) < .05){ dx = wrap(e.yaw - camYaw) > 0 ? 1 : -1; dy = 0; }
+  const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+  const kx = (W / 2 - 36) / Math.max(Math.abs(dx), 1e-6), ky = (H / 2 - 110) / Math.max(Math.abs(dy), 1e-6), k = Math.min(kx, ky);
+  X.save(); X.translate(W / 2 + dx * k, H / 2 + dy * k); X.rotate(Math.atan2(dy, dx));
+  X.fillStyle = 'rgba(' + c + ',.92)'; X.shadowColor = '#000'; X.shadowBlur = 6;
+  X.beginPath(); X.moveTo(18, 0); X.lineTo(-9, -13); X.lineTo(-3, 0); X.lineTo(-9, 13); X.closePath(); X.fill();
+  X.restore();
+}
+function radar(W, H){
+  const r = 40, cx = 14 + r, cy = H - 175 - r;
+  X.save();
+  X.fillStyle = 'rgba(8,10,12,.6)'; X.strokeStyle = 'rgba(255,255,255,.35)'; X.lineWidth = 1;
+  X.beginPath(); X.arc(cx, cy, r, 0, 6.283); X.fill(); X.stroke();
+  X.fillStyle = 'rgba(255,255,255,.13)'; X.beginPath(); X.moveTo(cx, cy); X.arc(cx, cy, r, -Math.PI / 2 - .5, -Math.PI / 2 + .5); X.closePath(); X.fill();
+  const dot = (e, col, sz) => {
+    const rel = wrap(e.yaw - camYaw), rr = r * Math.min(.95, e.dist / 7);
+    X.fillStyle = col; X.beginPath(); X.arc(cx + Math.sin(rel) * rr, cy - Math.cos(rel) * rr, sz, 0, 6.283); X.fill();
+  };
+  D.portals.forEach(p => dot(p, '#b46eff', 5));
+  D.mons.forEach(m => dot(m, m.kind === 'boss' ? '#ff7a1e' : '#ff3246', m.kind === 'boss' ? 6 : 3.5));
+  D.shots.forEach(s => dot(s, '#2ee6ff', 2));
+  X.fillStyle = '#fff'; X.beginPath(); X.arc(cx, cy, 2.5, 0, 6.283); X.fill();
+  X.restore();
+}
+function dimDraw(W, H){
+  updCam(W, H);
+  const t = D.time, list = [];
+  D.portals.forEach(p => list.push(['p', p, 1.5]));
+  D.mons.forEach(m => list.push(['m', m, KIND[m.kind].size]));
+  D.shots.forEach(s => list.push(['s', s, .35]));
+  list.sort((a, b) => b[1].dist - a[1].dist);
+  const off = [];
+  for (const [k, e, sz] of list){
+    const P = proj(e.yaw, e.pitch, W, H), s = sz * fpx / e.dist;
+    const vis = P.depth > .15 && P.x > -s && P.x < W + s && P.y > -s && P.y < H + s;
+    if (!vis){ if (k !== 's') off.push([k, e, P]); continue; }
+    if (k === 'p') drawPortal(e, P.x, P.y, s, t);
+    else if (k === 'm') drawMon(e, P.x, P.y, s, t);
+    else drawShot(e, P.x, P.y, s);
+  }
+  off.forEach(([k, e, P]) => edgeArrow(P, W, H, k === 'p' ? '180,110,255' : '255,50,70', e));
+  radar(W, H);
+}
+function finishDim(){
+  if (!S.run) return;
+  S.run = false; sfx.lose();
+  let best = 0;
+  try { best = +localStorage.getItem('ld-dim-best') || 0; if (S.pts > best) localStorage.setItem('ld-dim-best', S.pts); } catch(e){}
+  banner('KAMU TUMBANG<small>Gelombang ' + D.wave + '</small>', 1500);
+  setTimeout(() => {
+    $('oTitle').textContent = 'Skor ' + S.pts;
+    $('oTitle').style.color = 'var(--y)';
+    $('oSub').textContent = 'Bertahan sampai gelombang ' + D.wave + '. ' + (S.pts > best ? 'Rekor baru!' : 'Rekor kamu: ' + best);
+    const acc = (S.shots ? Math.round(S.hits / S.shots * 100) : 0) + '%';
+    statTiles([[D.kills, 'Monster tumbang'], [D.closed, 'Portal ditutup'], [acc, 'Akurasi'], [S.heads, 'Tembakan kritis']]);
+    stat('oStat', '');
+    $('bAgain').disabled = false; $('bAgain').textContent = 'Main lagi';
+    show('over');
+  }, 1600);
+}
+
+/* ---------- Network (PeerJS, peer-to-peer) ---------- */
+function send(o){ if (conn && conn.open){ try { conn.send(o); } catch(e){} } }
+function sendState(){ send({t:'st', hp:S.hp, sh:S.sh}); }
+function cleanupNet(){
+  clearTimeout(joinTimer);
+  const c = conn; conn = null;
+  try { c && c.close(); } catch(e){}
+  try { peer && peer.destroy(); } catch(e){}
+  peer = null; S.host = false; S.en = 'Lawan';
+}
+function netErr(e){
+  const map = {network:'Gagal terhubung ke server. Cek internet.', 'server-error':'Server sedang bermasalah. Coba lagi.', 'browser-incompatible':'Browser tidak mendukung koneksi P2P.', 'socket-error':'Koneksi terputus. Cek internet.', 'socket-closed':'Koneksi terputus. Cek internet.'};
+  const t = map[e.type] || ('Koneksi gagal (' + e.type + ').');
+  if (document.querySelector('#lobby.on')) stat('lStat', t, 1);
+  else { show('menu'); stat('mStat', t, 1); }
+}
+function lobbyUI(){
+  $('pMe').textContent = S.name;
+  $('pEn').textContent = conn && conn.open ? S.en : '…';
+  const ready = !!(conn && conn.open);
+  $('bStart').disabled = !(S.host && ready);
+  $('bStart').textContent = S.host ? 'Mulai' : 'Menunggu host memulai…';
+  $('target').disabled = !S.host;
+}
+function createRoom(){
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  stat('mStat', 'Membuat room…');
+  peer = new Peer(PFX + code, {debug:0});
+  peer.on('open', () => {
+    $('roomCode').textContent = code; show('lobby');
+    stat('lStat', 'Bagikan kode ini ke lawan. Menunggu…'); lobbyUI();
+  });
+  peer.on('connection', c => {
+    if (conn && conn.open){ c.on('open', () => { c.send({t:'full'}); setTimeout(() => c.close(), 300); }); return; }
+    bind(c);
+  });
+  peer.on('disconnected', () => { try { peer && !peer.destroyed && peer.reconnect(); } catch(e){} });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id'){ try { peer.destroy(); } catch(_){} createRoom(); }
+    else netErr(e);
+  });
+}
+function joinRoom(code){
+  stat('mStat', 'Menghubungkan ke room ' + code + '…');
+  peer = new Peer({debug:0});
+  peer.on('open', () => {
+    bind(peer.connect(PFX + code, {reliable:true}));
+    joinTimer = setTimeout(() => {
+      if (!conn || !conn.open){ cleanupNet(); stat('mStat', 'Gagal masuk room ' + code + '. Pastikan kode benar dan kedua HP di Wi-Fi yang sama.', 1); }
+    }, 12000);
+  });
+  peer.on('error', e => {
+    if (e.type === 'peer-unavailable'){ cleanupNet(); stat('mStat', 'Room ' + code + ' tidak ditemukan.', 1); }
+    else netErr(e);
+  });
+}
+function bind(c){
+  conn = c;
+  c.on('open', () => {
+    clearTimeout(joinTimer);
+    send({t:'hello', n:S.name});
+    if (!S.host){ $('roomCode').textContent = c.peer.slice(PFX.length); show('lobby'); }
+    stat('lStat', 'Terhubung!'); stat('mStat', ''); lobbyUI();
+  });
+  c.on('data', onData);
+  c.on('close', () => lost(c));
+  c.on('error', () => lost(c));
+}
+function lost(c){
+  if (!conn || conn !== c) return;
+  conn = null; S.run = false; clearCd(); S.en = 'Lawan';
+  if (S.host){ show('lobby'); stat('lStat', 'Lawan terputus. Menunggu pemain lain…', 1); lobbyUI(); }
+  else { cleanupNet(); show('menu'); stat('mStat', 'Koneksi ke room terputus.', 1); }
+}
+function onData(m){
+  if (!m || typeof m !== 'object') return;
+  switch (m.t){
+    case 'hello': S.en = String(m.n || 'Lawan').slice(0, 12); lobbyUI(); hud(); break;
+    case 'full': cleanupNet(); show('menu'); stat('mStat', 'Room sudah penuh.', 1); break;
+    case 'start': S.target = [1, 3, 5].includes(+m.k) ? +m.k : 3; S.mode = 'duel'; begin(); break;
+    case 'hit': takeHit(+m.d === 34 ? 34 : 20, !!m.h); break;
+    case 'st': S.ehp = Math.max(0, Math.min(MAXHP, +m.hp || 0)); S.esh = !!m.sh; hud(); break;
+    case 'blk': sfx.block(); banner('<small>Ditahan perisai lawan!</small>', 700); break;
+    case 'dead':
+      if (!S.run) break;
+      S.ms++; S.ehp = 0; hud(); buzz([40, 30, 40]);
+      if (S.ms >= S.target) finishDuel(true);
+      else { banner('LAWAN TUMBANG!<small>+1 kill</small>', 1400); sfx.win(); }
+      break;
+    case 'again':
+      S.againEn = true;
+      if (S.host && S.againMe){ send({t:'start', k:S.target}); begin(); }
+      else stat('oStat', S.en + ' mau main lagi!');
+      break;
+    case 'quit':
+      S.run = false; clearCd(); show('lobby'); stat('lStat', S.en + ' keluar dari ronde.', 1); lobbyUI(); break;
+  }
+}
+
+/* ---------- Buttons ---------- */
+$('bCreate').onclick = async () => {
+  audio(); saveName();
+  if (!window.Peer){ stat('mStat', 'Modul koneksi gagal dimuat. Cek internet.', 1); return; }
+  try { await prepare(); } catch(e){ stat('mStat', e.message, 1); return; }
+  cleanupNet(); S.mode = 'duel'; S.host = true; createRoom();
+};
+$('bJoin').onclick = async () => {
+  audio(); saveName();
+  const code = $('code').value.trim();
+  if (!/^\d{4}$/.test(code)){ stat('mStat', 'Masukkan kode room 4 angka.', 1); $('code').focus(); return; }
+  if (!window.Peer){ stat('mStat', 'Modul koneksi gagal dimuat. Cek internet.', 1); return; }
+  try { await prepare(); } catch(e){ stat('mStat', e.message, 1); return; }
+  cleanupNet(); S.mode = 'duel'; S.host = false; joinRoom(code);
+};
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click(); });
+$('bSolo').onclick = async () => {
+  audio(); saveName();
+  try { await prepare(); } catch(e){ stat('mStat', e.message, 1); return; }
+  cleanupNet(); S.mode = 'solo'; S.en = '—'; begin();
+};
+$('bDim').onclick = async () => {
+  audio(); saveName();
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
+      await DeviceOrientationEvent.requestPermission();
+  } catch(e){}
+  try { await prepare(false); } catch(e){ stat('mStat', e.message, 1); return; }
+  cleanupNet(); S.mode = 'dim'; begin();
+};
+$('bStart').onclick = () => {
+  audio();
+  if (!S.host || !conn || !conn.open) return;
+  S.target = +$('target').value;
+  send({t:'start', k:S.target}); begin();
+};
+$('bLeave').onclick = () => { cleanupNet(); stopCam(); show('menu'); stat('mStat', ''); };
+$('bQuit').onclick = () => {
+  S.run = false; clearCd();
+  if (S.mode === 'duel' && conn && conn.open){ send({t:'quit'}); show('lobby'); stat('lStat', 'Kamu keluar dari ronde.'); lobbyUI(); }
+  else { cleanupNet(); stopCam(); dimReset(); show('menu'); }
+};
+$('bAgain').onclick = () => {
+  audio();
+  if (S.mode !== 'duel'){ begin(); return; }
+  if (!conn || !conn.open){ show('menu'); stat('mStat', 'Lawan sudah tidak terhubung.', 1); return; }
+  S.againMe = true;
+  if (S.host){
+    if (S.againEn){ send({t:'start', k:S.target}); begin(); }
+    else { stat('oStat', 'Menunggu ' + S.en + '…'); $('bAgain').disabled = true; }
+  } else { send({t:'again'}); stat('oStat', 'Menunggu host memulai…'); $('bAgain').disabled = true; }
+};
+$('bMenu').onclick = () => { cleanupNet(); stopCam(); show('menu'); stat('mStat', ''); };
+
+const fireDown = e => { e.preventDefault(); fire(); };
+$('bFire').addEventListener('pointerdown', fireDown);
+$('bReload').addEventListener('pointerdown', e => { e.preventDefault(); audio(); reload(); });
+$('bShield').addEventListener('pointerdown', e => { e.preventDefault(); shield(); });
+$('game').addEventListener('pointerdown', e => { if (!e.target.closest('button')) fire(); });
+addEventListener('keydown', e => {
+  if (!document.body.classList.contains('playing')) return;
+  if (e.code === 'Space'){ e.preventDefault(); fire(); }
+  else if (e.key === 'r' || e.key === 'R') reload();
+  else if (e.key === 'e' || e.key === 'E') shield();
+  else if (!gyro && e.key === 'ArrowLeft') vyaw += 8;
+  else if (!gyro && e.key === 'ArrowRight') vyaw -= 8;
+  else if (!gyro && e.key === 'ArrowUp') vpitch = Math.min(60, vpitch + 5);
+  else if (!gyro && e.key === 'ArrowDown') vpitch = Math.max(-60, vpitch - 5);
+});
+addEventListener('contextmenu', e => { if (document.body.classList.contains('playing')) e.preventDefault(); });
+ammoUI();
+}
+</script>
+</body>
+</html>
