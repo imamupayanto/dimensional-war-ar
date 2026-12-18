@@ -76,7 +76,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="28"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/></svg>
     </h1>
     <p class="sub">Perang laser AR pakai kamera HP: basmi alien serangga di lantai rumahmu, tutup retakan dimensi, atau latih bidikanmu. Main dengan HP mendatar.</p>
-    <p id="sens" class="sub" style="font-size:12px">Versi 7 · Sensor gerak: belum terbaca</p>
+    <p id="sens" class="sub" style="font-size:12px">Versi 8 · Sensor gerak: belum terbaca</p>
   </div><div class="col">
     <label for="name">Nama kamu<input id="name" maxlength="12" placeholder="Pemain" autocomplete="nickname"></label>
     <div id="multi" style="display:none">
@@ -95,7 +95,9 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
       <li>4 senjata: Pistol seimbang, SMG cepat tapi lemah (tahan TEMBAK), Shotgun sakit dari dekat, Sniper sangat sakit tapi lambat (tombol Zoom).</li>
       <li>Perisai menahan bola energi, jeda 12 detik, tapi kamu tidak bisa menembak saat perisai aktif.</li>
       <li>Alien serangga: di Chrome Android yang mendukung AR, pindai lantai dulu. Serangga muncul minimal 3 meter darimu, merayap di lantai, dan bisa tertutup benda di depannya. Peludah menyemburkan bola asam: tangkis dengan perisai atau tembak bolanya.</li>
-      <li>Monster dimensi: pegang HP tegak lalu putar badan untuk mencari portal (lihat radar di kiri bawah). Tembak portal sampai tertutup, habisi monster sebelum mendekat, dan tangkis bola energi dengan perisai. Tembakan ke mata memberi kerusakan kritis.</li>
+      <li>Monster dimensi: putar badan mencari portal (lihat radar). Tutup portal sebelum retaknya penuh, kalau tidak raksasa keluar. Monster muncul jauh; kotak merah berkedip berarti dia hampir menerkam. Tembak mata untuk kritis.</li>
+      <li>Monster khusus: hijau membelah jadi 2, biru bertameng (tembak saat tamengnya berputar ke samping), ungu bisa pindah tiba-tiba. Bos: hanya mata yang menyala bisa dilukai.</li>
+      <li>Tembak kristal biru yang jatuh dari monster. 4 kristal mengisi tombol Ledakan (tombol B di laptop) untuk menghantam semua musuh.</li>
       <li>Latihan bidik: bidik teman atau foto orang, kumpulkan skor dalam 60 detik.</li>
       <li>Main di ruangan yang aman. Jangan berlari di tangga.</li>
     </ol></details>
@@ -158,6 +160,11 @@ body.enshield .tag{display:inline-block}
 .side{position:relative;min-width:108px;height:52px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:var(--pan);color:var(--ink);font:inherit;font-weight:600;font-size:14px;line-height:1.15;overflow:hidden;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none}
 .side.round{width:76px;min-width:0;height:76px;border-radius:50%;padding:0}
 #bZoom.side.round{width:62px;height:62px;display:none}
+#bBlast.side.round{width:66px;height:66px;display:none;font-size:12px}
+body.dimm #bBlast.side{display:block}
+#bBlast i{background:#9ff4ff}
+#bBlast.ready{border-color:#9ff4ff;color:#9ff4ff;box-shadow:0 0 18px rgba(159,244,255,.7);animation:blpulse 1s ease-in-out infinite}
+@keyframes blpulse{50%{box-shadow:0 0 4px rgba(159,244,255,.3)}}
 body.sniper #bZoom.side{display:block}
 body.zoom #bZoom{border-color:#b46eff;color:#d7b8ff;background:rgba(60,20,110,.6)}
 .side i{position:absolute;left:0;bottom:0;height:4px;background:var(--c);width:0}
@@ -237,6 +244,7 @@ body.scan #lockTag{display:none}
   <div class="cL">
     <button id="bSwap" class="side" aria-label="Ganti senjata">Ganti senjata<span id="wName">Pistol</span><span class="dots" id="wDots"></span></button>
     <button id="bShield" class="side round">Perisai<i id="shCd"></i></button>
+    <button id="bBlast" class="side round" aria-label="Ledakan dimensi">Ledakan<i id="blCd"></i></button>
   </div>
   <div class="cR">
     <button id="bReload" class="side">Isi ulang<span id="ammo"></span></button>
@@ -369,7 +377,7 @@ const S = {mode:'duel', host:false, name:'Pemain', en:'Lawan', hp:MAXHP, ehp:MAX
   sh:false, esh:false, shReady:0, alive:true, inv:0, run:false, target:3, shots:0, hits:0, heads:0, pts:0, end:0, againMe:false, againEn:false, mag:MAG, cd:15000,
   w:0, am:WPN.map(w => w.mag), swap:false, next:0, zoom:false, ew:-1};
 let held = false, heldId = null, relT = 0;
-const D = {wave:0, time:0, portals:[], mons:[], shots:[], queue:[], kills:0, closed:0, between:false, nextWave:0, last:0};
+const D = {wave:0, time:0, portals:[], mons:[], shots:[], queue:[], gems:[], kills:0, closed:0, between:false, nextWave:0, last:0, charge:0, gemsGot:0, fog:0, hint:{}};
 const ori = {a:0, b:90, g:0};
 let gyro = false, gyroSrc = '', oriSeen = false, relOK = false, vyaw = 0, vpitch = 0, drag = null;
 // Sensor arah HP: pakai giroskop (relatif); kalau HP tidak punya giroskop, pakai kompas (absolut); kalau dua-duanya tidak ada, geser layar.
@@ -384,7 +392,7 @@ addEventListener('deviceorientation', e => onOri(e, 'rel'));
 addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 setInterval(() => {
   const el = document.getElementById('sens'); if (!el || !el.offsetParent) return;
-  el.textContent = 'Versi 7 · Sensor gerak: ' + (gyro
+  el.textContent = 'Versi 8 · Sensor gerak: ' + (gyro
     ? (gyroSrc === 'abs' ? 'kompas' : 'giroskop') + ' α' + Math.round(ori.a) + ' β' + Math.round(ori.b) + ' γ' + Math.round(ori.g)
     : oriSeen ? (navigator.brave ? 'diblokir Brave, coba Chrome' : 'ada tapi kosong (cek izin Sensor gerak)') : 'belum terbaca');
 }, 400);
@@ -1154,6 +1162,9 @@ const sfx = {
   zap(){ tone('sine', 700, 280, .22, .12); },
   roar(){ tone('sawtooth', 95, 40, 1.2, .3); tone('square', 60, 35, 1.2, .1); },
   win(){ [0,1,2,3].forEach(i => setTimeout(() => tone('square', 523 * (1 + i * .25), 523 * (1 + i * .25), .16, .18), i * 130)); },
+  warn(){ tone('square', 640, 640, .07, .14); setTimeout(() => tone('square', 640, 640, .07, .14), 110); },
+  gem(){ tone('sine', 1500, 2400, .12, .16); setTimeout(() => tone('sine', 2000, 3000, .1, .12), 70); },
+  blast(){ tone('sawtooth', 200, 30, .9, .4); tone('sine', 80, 25, 1.1, .4); tone('triangle', 3000, 200, .5, .12); },
   lose(){ [0,1,2].forEach(i => setTimeout(() => tone('triangle', 400 - i * 90, 380 - i * 90, .22, .2), i * 180)); }
 };
 
@@ -1316,7 +1327,9 @@ function tick(){
     dimDraw(W, H);
     const pk = canAct ? dimPick(wide) : null;
     on = !!pk; hd = !!pk && pk.crit;
-    txt = !pk ? '' : pk.kind === 'portal' ? (hd ? 'INTI PORTAL' : 'PORTAL') : pk.kind === 'shot' ? 'BOLA ENERGI' : hd ? 'MATA' : 'TERKUNCI';
+    txt = !pk ? '' : pk.kind === 'portal' ? (hd ? 'INTI PORTAL' : 'PORTAL') : pk.kind === 'shot' ? 'BOLA ENERGI' : pk.kind === 'gem' ? 'KRISTAL'
+      : pk.block ? (pk.e.kind === 'boss' ? 'BIDIK MATA MENYALA' : 'TAMENG') : pk.e.kind === 'boss' ? 'MATA MENYALA' : hd ? 'MATA' : 'TERKUNCI';
+    if (pk && pk.block) hd = false;
   }
   if (bug){
     bugDraw2D(W, H);
@@ -1353,6 +1366,8 @@ function tick(){
     } else if (e.k === 'r'){
       X.strokeStyle = 'rgba(' + e.c + ',' + a + ')'; X.lineWidth = 5 * a + 1;
       X.beginPath(); X.arc(e.x, e.y, e.r * (1.4 - a), 0, 6.283); X.stroke();
+    } else if (e.k === 'w'){
+      X.fillStyle = 'rgba(255,255,255,' + (a * .85) + ')'; X.fillRect(0, 0, W, H);
     } else if (e.k === 'n'){
       X.save(); X.globalAlpha = a; X.font = '700 ' + (e.head ? 30 : 26) + 'px "Chakra Petch",sans-serif';
       X.textAlign = 'center'; X.fillStyle = e.head ? '#ffd23f' : '#fff'; X.shadowColor = '#000'; X.shadowBlur = 6;
@@ -1462,6 +1477,7 @@ function begin(){
   $('gunR').classList.remove('rel', 'sw'); drawGun();
   document.body.classList.toggle('solo', S.mode === 'solo');
   document.body.classList.toggle('dim', S.mode === 'dim' || S.mode === 'bug');
+  document.body.classList.toggle('dimm', S.mode === 'dim');
   document.body.classList.remove('shielded', 'enshield');
   $('bReload').classList.remove('busy');
   $('timer').textContent = S.mode === 'solo' ? '60 dtk' : '';
@@ -1597,16 +1613,28 @@ function finishSolo(){
 
 /* ---------- Retakan Dimensi (solo AR, giroskop) ---------- */
 const R3 = d => d * Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Monster dimensi: muncul jauh (sekitar 10 meter), mendekat pelan, dan menerjang di jarak 2,4 meter setelah tanda bahaya.
 const KIND = {
-  kroco:{size:.7, hp:1, spd:1.0, pts:10, col:'255,40,60'},
-  shoot:{size:1.0, hp:2, spd:.7, pts:25, col:'46,230,255'},
-  boss:{size:2.2, hp:20, spd:.35, pts:300, col:'255,120,30'}
+  kroco:{size:.55, hp:1, spd:1.15, pts:10, col:'255,40,60', melee:12},
+  shoot:{size:.8, hp:2, spd:.8, pts:25, col:'46,230,255'},
+  belah:{size:.75, hp:2, spd:.95, pts:20, col:'170,255,60', melee:12},
+  serpih:{size:.4, hp:.6, spd:1.5, pts:5, col:'170,255,60', melee:6},
+  tameng:{size:.8, hp:3, spd:.75, pts:35, col:'120,200,255', melee:14},
+  kedip:{size:.6, hp:1.5, spd:1.1, pts:30, col:'255,90,230', melee:12},
+  raksasa:{size:1.5, hp:8, spd:.55, pts:80, col:'255,80,20', melee:22},
+  boss:{size:2.0, hp:14, spd:.35, pts:300, col:'255,120,30'}
 };
 const EYES = {
   kroco:[[-.11,-.1,.06],[.11,-.1,.06]],
   shoot:[[0,-.08,.14]],
+  belah:[[-.1,-.1,.06],[.1,-.1,.06]],
+  serpih:[[0,-.08,.09]],
+  tameng:[[-.08,-.1,.05],[.08,-.1,.05]],
+  kedip:[[0,-.1,.12]],
+  raksasa:[[-.15,-.12,.06],[.15,-.12,.06],[0,-.22,.05]],
   boss:[[-.18,-.14,.07],[.18,-.14,.07],[0,-.24,.1],[-.09,0,.045],[.09,0,.045]]
 };
+const LUNGE = 2.4, DANGER = 5;
 let M = [[1,0,0],[0,1,0],[0,0,1]], camYaw = 0, scrA = 0, fpx = 800;
 
 function updCam(W, H){
@@ -1630,21 +1658,23 @@ function proj(yaw, pitch, W, H){
   return {depth, sx, sy, x: W/2 + sx / dd * fpx, y: H/2 - sy / dd * fpx};
 }
 function dimReset(){
-  Object.assign(D, {wave:0, time:0, kills:0, closed:0, between:false, nextWave:0, last:0});
-  D.portals.length = D.mons.length = D.shots.length = D.queue.length = 0;
+  Object.assign(D, {wave:0, time:0, kills:0, closed:0, between:false, nextWave:0, last:0, charge:0, gemsGot:0, fog:0, hint:{}});
+  D.portals.length = D.mons.length = D.shots.length = D.queue.length = D.gems.length = 0;
+  blastUI();
 }
 function hudDim(){
   $('timer').textContent = 'Gelombang ' + D.wave;
   const b = D.mons.find(m => m.kind === 'boss');
-  $('gEn').textContent = b ? 'Raksasa' : 'Portal terbuka: ' + D.portals.filter(p => !p.fade).length;
+  $('gEn').textContent = b ? 'Bos bermata' : 'Portal terbuka: ' + D.portals.filter(p => !p.fade).length;
   $('hpEn').style.width = b ? (b.hp / b.max * 100) + '%' : '0%';
 }
 function startWave(n){
   D.wave = n; D.between = false;
   const boss = n % 5 === 0;
   const pc = boss ? 1 : Math.min(1 + Math.floor((n + 1) / 2), 4);
-  for (let i = 0; i < pc; i++) D.queue.push({at: D.time + 1 + i * 1.8, boss});
-  banner('GELOMBANG ' + n + '<small>' + (boss ? 'Sesuatu yang besar mendekat…' : pc + ' retakan akan terbuka di sekitarmu') + '</small>', 1800);
+  for (let i = 0; i < pc; i++) D.queue.push({at: D.time + 1 + i * 2.2, boss});
+  D.fog = n >= 3 && n % 2 === 1 ? Math.min(.62, .34 + n * .03) : 0;
+  banner('GELOMBANG ' + n + '<small>' + (boss ? 'Bos bermata datang. Tembak mata yang menyala!' : pc + ' retakan akan terbuka di sekitarmu' + (D.fog ? ' · kabut dimensi turun' : '')) + '</small>', 2000);
   if (boss) sfx.roar();
   hudDim();
 }
@@ -1657,16 +1687,31 @@ function openPortal(boss){
     }
   }
   const n = D.wave, hp = boss ? 10 : 3 + Math.floor(n / 2);
-  D.portals.push({yaw, pitch:rnd(-.08, .15), dist: boss ? 7 : 5.5, hp, max:hp, born:D.time, next:D.time + 1.2,
-    quota: boss ? 5 : 3 + n, spawned:0, boss, seed:Math.random() * 99, flash:0, fade:0});
+  D.portals.push({yaw, pitch:rnd(-.05, .12), dist: boss ? 13 : rnd(10, 12), hp, max:hp, born:D.time, next:D.time + 1.2,
+    quota: boss ? 5 : 3 + n, spawned:0, boss, seed:Math.random() * 99, flash:0, fade:0,
+    grow:0, life: boss ? 999 : Math.max(16, 26 - n * 1.2)});
   sfx.portal(); buzz(30); hudDim();
 }
 function spawnMon(p, kind){
-  const k = KIND[kind], n = D.wave, hp = k.hp + (kind === 'boss' ? n * 2 : 0);
-  D.mons.push({kind, yaw:p.yaw + rnd(-.05, .05), pitch:p.pitch, dist:p.dist - .2, hp, max:hp, born:D.time,
-    seed:Math.random() * 99, flash:0, glitch:0, spd:k.spd * (1 + n * .06) * rnd(.85, 1.15), next:D.time + rnd(2, 3), charge:false});
-  p.spawned++;
+  const k = KIND[kind], n = D.wave, hp = k.hp + (kind === 'boss' ? n : 0);
+  const m = {kind, yaw:p.yaw + rnd(-.05, .05), pitch:p.pitch, dist:p.dist - .3, hp, max:hp, born:D.time,
+    seed:Math.random() * 99, flash:0, glitch:0, spd:k.spd * (1 + n * .05) * rnd(.85, 1.15), next:D.time + rnd(2, 3), charge:false,
+    lunge:0, warned:false, sa:rnd(0, 6.28), lit:0, litT:D.time + 2.2, tp:D.time + rnd(2.5, 3.5), tpYaw:0};
+  D.mons.push(m);
+  if (p.spawned != null) p.spawned++;
   if (kind === 'boss') hudDim();
+  return m;
+}
+function pickKind(n){
+  const r = Math.random(), opts = [['kroco', 4]];
+  opts.push(['shoot', Math.min(3, n * .6)]);
+  if (n >= 2) opts.push(['belah', 2]);
+  if (n >= 3) opts.push(['tameng', 1.6]);
+  if (n >= 4) opts.push(['kedip', 1.6]);
+  const tot = opts.reduce((a, o) => a + o[1], 0);
+  let x = r * tot;
+  for (const [k, w] of opts){ if ((x -= w) <= 0) return k; }
+  return 'kroco';
 }
 function hurtMe(d){
   if (!S.run) return;
@@ -1683,33 +1728,48 @@ function dimUpdate(dt){
   for (let i = D.portals.length - 1; i >= 0; i--){
     const p = D.portals[i];
     if (p.fade){ if (t > p.fade){ D.portals.splice(i, 1); hudDim(); } continue; }
+    p.grow = Math.min(1, (t - p.born) / p.life);
+    if (p.grow >= 1){
+      spawnMon(p, 'raksasa'); p.fade = t + 1.5; sfx.roar(); buzz([60, 30, 60]);
+      banner('<small>Portal pecah! Raksasa keluar</small>', 1400); hudDim(); continue;
+    }
     if (t >= p.next && p.spawned < p.quota && D.mons.length < cap){
-      const kind = p.boss && !p.spawned ? 'boss' : Math.random() < Math.min(.45, .08 + n * .06) ? 'shoot' : 'kroco';
-      spawnMon(p, kind);
-      p.next = t + Math.max(1.2, 3.4 - n * .18) * rnd(.8, 1.2);
+      spawnMon(p, p.boss && !p.spawned ? 'boss' : pickKind(n));
+      p.next = t + Math.max(1.6, 3.8 - n * .18) * rnd(.8, 1.2);
     }
     if (p.spawned >= p.quota){ p.fade = t + 1.5; hudDim(); }
   }
 
   for (let i = D.mons.length - 1; i >= 0; i--){
-    const m = D.mons[i], age = t - m.born, w = Math.sin(t * 1.7 + m.seed);
+    const m = D.mons[i], age = t - m.born, w = Math.sin(t * 1.7 + m.seed), k = KIND[m.kind];
     if (Math.random() < dt * .3) m.glitch = t + rnd(.15, .4);
     m.pitch += (0 - m.pitch) * dt * .4;
-    if (m.kind === 'kroco'){
-      m.dist -= m.spd * dt; m.yaw += w * .35 * dt;
-      if (m.dist <= 1){ D.mons.splice(i, 1); hurtMe(12); continue; }
+    if (m.kind === 'tameng') m.sa += dt * 1.3;
+    if (m.kind === 'boss' && t >= m.litT){ m.lit = (m.lit + 1 + Math.floor(Math.random() * 4)) % 5; m.litT = t + 2.2; }
+    if (k.melee){
+      if (m.kind === 'kedip' && !m.lunge){
+        if (!m.tpYaw && t >= m.tp - .45) m.tpYaw = camYaw + (Math.random() < .5 ? -1 : 1) * rnd(.45, .85);
+        if (t >= m.tp){ m.yaw = m.tpYaw; m.tpYaw = 0; m.dist = Math.max(3.6, m.dist - 1.2); m.tp = t + rnd(2.6, 3.6); m.glitch = t + .3; sfx.zap(); }
+      }
+      if (m.lunge){
+        if (t - m.lunge >= .9){ D.mons.splice(i, 1); hurtMe(k.melee); continue; }
+      } else {
+        m.dist -= m.spd * dt * (m.dist > 6 ? 1 : .8); m.yaw += w * .25 * dt;
+        if (m.dist <= DANGER && !m.warned){ m.warned = true; sfx.warn(); }
+        if (m.dist <= LUNGE){ m.dist = LUNGE; m.lunge = t; buzz(40); }
+      }
     } else {
-      const stop = m.kind === 'boss' ? 4.6 : 3.3;
+      const stop = m.kind === 'boss' ? 8.5 : 6;
       if (m.dist > stop) m.dist -= m.spd * dt; else m.yaw += w * (m.kind === 'boss' ? .12 : .3) * dt;
       m.charge = age > 1 && t > m.next - .7;
       if (age > 1 && t >= m.next){
-        const spread = m.kind === 'boss' ? [-.14, 0, .14] : [0];
+        const spread = m.kind === 'boss' ? [-.12, 0, .12] : [0];
         spread.forEach(o => D.shots.push({yaw:m.yaw + o, pitch:m.pitch + .02, dist:m.dist - .3,
-          spd: m.kind === 'boss' ? 2.4 : 2.1 + n * .05, dmg: m.kind === 'boss' ? 12 : 9, col:KIND[m.kind].col}));
+          spd: m.kind === 'boss' ? 2.6 : 2.3 + n * .05, dmg: m.kind === 'boss' ? 12 : 9, col:k.col}));
         sfx.zap();
-        m.next = t + (m.kind === 'boss' ? 2.6 : Math.max(1.8, 3 - n * .08)) * rnd(.85, 1.15);
+        m.next = t + (m.kind === 'boss' ? 2.8 : Math.max(2, 3.2 - n * .08)) * rnd(.85, 1.15);
         if (m.kind === 'boss' && Math.random() < .5 && D.mons.length < cap)
-          spawnMon({yaw:m.yaw + rnd(-.3, .3), pitch:m.pitch, dist:m.dist, spawned:0}, 'kroco');
+          spawnMon({yaw:m.yaw + rnd(-.3, .3), pitch:m.pitch, dist:m.dist}, 'kroco');
       }
     }
   }
@@ -1718,6 +1778,7 @@ function dimUpdate(dt){
     const s = D.shots[i]; s.dist -= s.spd * dt;
     if (s.dist <= .55){ D.shots.splice(i, 1); hurtMe(s.dmg); }
   }
+  for (let i = D.gems.length - 1; i >= 0; i--) if (t - D.gems[i].born > 8) D.gems.splice(i, 1);
 
   if (!S.run) return;
   if (!D.between && !D.queue.length && !D.portals.length && !D.mons.length && !D.shots.length){
@@ -1733,15 +1794,59 @@ function dimPick(wide){
   const test = (e, kind, rx, ry, eyeY, sizeM) => {
     const P = proj(e.yaw, e.pitch, W, H);
     if (P.depth < .15) return;
-    const s = sizeM * fpx / e.dist, dx = (cx - P.x) / (s * rx * k), dy = (cy - P.y) / (s * ry * k);
+    const s = sizeM * fpx / e.dist, ax = Math.max(s * rx * k, 22), ay = Math.max(s * ry * k, 22);
+    const dx = (cx - P.x) / ax, dy = (cy - P.y) / ay;
     if (dx * dx + dy * dy > 1 || (best && best.e.dist < e.dist)) return;
-    const crit = kind !== 'shot' && Math.hypot((cx - P.x) / s, (cy - P.y) / s - eyeY) < (kind === 'portal' ? .1 : .15);
-    best = {e, kind, crit, x:P.x, y:P.y};
+    let crit = kind === 'mon' && Math.hypot((cx - P.x) / s, (cy - P.y) / s - eyeY) < .15, block = false;
+    if (kind === 'mon' && e.kind === 'boss'){
+      const [ex, ey, er] = EYES.boss[e.lit];
+      crit = Math.hypot(cx - (P.x + ex * s), cy - (P.y + ey * s)) < Math.max(er * s * 1.8, 16);
+      block = !crit;
+    }
+    if (kind === 'mon' && e.kind === 'tameng' && Math.cos(e.sa) > .3){ block = true; crit = false; }
+    if (kind === 'portal') crit = Math.hypot((cx - P.x) / s, (cy - P.y) / s) < .1;
+    best = {e, kind, crit, block, x:P.x, y:P.y};
   };
-  D.portals.forEach(p => { if (!p.fade) test(p, 'portal', .3, .5, 0, 1.5); });
-  D.mons.forEach(m => test(m, 'mon', .42, .46, -.1, KIND[m.kind].size));
+  D.portals.forEach(p => { if (!p.fade) test(p, 'portal', .3, .5, 0, 1.5 * (.8 + .4 * p.grow)); });
+  D.mons.forEach(m => { if (!(m.kind === 'kedip' && m.tpYaw && D.time > m.tp - .3)) test(m, 'mon', .42, .46, -.1, KIND[m.kind].size); });
   D.shots.forEach(s => test(s, 'shot', .7, .7, 0, .35));
+  D.gems.forEach(g => test(g, 'gem', .7, .7, 0, .45));
   return best;
+}
+function killMon(e, x, y, crit){
+  const i = D.mons.indexOf(e); if (i < 0) return;
+  D.mons.splice(i, 1); D.kills++;
+  const k = KIND[e.kind], pts = k.pts; S.pts += pts;
+  sfx.die(); ring(x, y, e.kind === 'boss' ? 280 : e.kind === 'raksasa' ? 160 : 90, k.col); pop('+' + pts, crit);
+  if (e.kind === 'belah') [-.07, .07].forEach(o => { const c = spawnMon({yaw:e.yaw + o, pitch:e.pitch, dist:e.dist + .2}, 'serpih'); c.born = D.time - .4; });
+  const drops = e.kind === 'boss' ? 3 : e.kind === 'raksasa' ? 1 : Math.random() < .3 ? 1 : 0;
+  for (let j = 0; j < drops; j++) D.gems.push({yaw:e.yaw + (j - (drops - 1) / 2) * .08, pitch:e.pitch + .02, dist:Math.max(e.dist, 3), born:D.time, seed:Math.random() * 9});
+  if (e.kind === 'boss'){ banner('BOS TUMBANG!', 1600); buzz([80, 40, 160]); hudDim(); }
+}
+function blastUI(){
+  const b = $('bBlast'); if (!b) return;
+  $('blCd').style.width = (D.charge || 0) + '%';
+  b.classList.toggle('ready', (D.charge || 0) >= 100);
+}
+function blast(){
+  audio();
+  if (S.mode !== 'dim' || !S.run || !S.alive) return;
+  if ((D.charge || 0) < 100){ banner('<small>Tembak kristal dari monster untuk mengisi Ledakan</small>', 1200); return; }
+  D.charge = 0; blastUI();
+  sfx.blast(); buzz([60, 30, 120]);
+  fx.push({k:'w', t:performance.now(), l:650});
+  const W = innerWidth, H = innerHeight;
+  D.shots.length = 0;
+  for (const m of D.mons.slice()){
+    m.hp -= m.kind === 'boss' ? 4 : 5; m.flash = D.time + .2;
+    if (m.hp <= .001){ const P = proj(m.yaw, m.pitch, W, H); killMon(m, P.x, P.y, false); }
+  }
+  for (const p of D.portals.slice()){
+    if (p.fade) continue;
+    p.hp -= 2; p.flash = D.time + .2;
+    if (p.hp <= 0){ D.portals.splice(D.portals.indexOf(p), 1); D.closed++; S.pts += 50; }
+  }
+  pop('LEDAKAN DIMENSI', true); hud();
 }
 function dimShoot(w){
   const h = dimPick(w.wide);
@@ -1751,28 +1856,38 @@ function dimShoot(w){
   if (h.kind === 'shot'){
     D.shots.splice(D.shots.indexOf(e), 1); S.pts += 5; sfx.hit(); sparks(h.x, h.y, e.col, 12); pop('+5'); return;
   }
-  const dmg = w.wide && e.dist > 3.5 ? 1 : w.dim;
+  if (h.kind === 'gem'){
+    D.gems.splice(D.gems.indexOf(e), 1); D.gemsGot++; D.charge = Math.min(100, (D.charge || 0) + 25); blastUI();
+    sfx.gem(); sparks(h.x, h.y, '150,240,255', 16); pop(D.charge >= 100 ? 'LEDAKAN SIAP!' : 'KRISTAL +25%', true);
+    if (D.charge >= 100) buzz([30, 30, 30]);
+    return;
+  }
+  if (h.block){
+    sfx.block(); sparks(h.x, h.y, '200,200,210', 8);
+    const tip = e.kind === 'boss' ? 'Tembak mata yang menyala' : 'Tunggu tamengnya berputar';
+    pop('TERTAHAN');
+    if (!D.hint[e.kind]){ D.hint[e.kind] = 1; banner('<small>' + tip + '</small>', 1400); }
+    return;
+  }
+  const dmg = w.wide && e.dist > 6 ? 1 : w.dim;
   e.hp -= h.crit ? dmg * 2 : dmg; e.flash = D.time + .12;
   if (e.hp < .001) e.hp = 0;
   if (h.crit) S.heads++;
   h.crit ? sfx.head() : sfx.hit();
   sparks(h.x, h.y, h.kind === 'portal' ? '180,110,255' : '255,60,80', 14);
   const xh = $('xh'); xh.classList.add('hit'); setTimeout(() => xh.classList.remove('hit'), 160);
-  if (e.hp > 0){ if (e.kind === 'boss') hudDim(); pop(h.crit ? 'KRITIS' : 'KENA', h.crit); return; }
+  if (e.kind === 'boss'){ e.litT = Math.min(e.litT, D.time + .25); hudDim(); }
+  if (e.hp > 0){ pop(h.crit ? 'KRITIS' : 'KENA', h.crit); return; }
   if (h.kind === 'portal'){
     D.portals.splice(D.portals.indexOf(e), 1); D.closed++; S.pts += 50;
     sfx.close(); ring(h.x, h.y, 150, '180,110,255'); pop('PORTAL TERTUTUP +50', true); buzz(60); hudDim();
-  } else {
-    D.mons.splice(D.mons.indexOf(e), 1); D.kills++;
-    const pts = KIND[e.kind].pts; S.pts += pts;
-    sfx.die(); ring(h.x, h.y, e.kind === 'boss' ? 280 : 90, KIND[e.kind].col); pop('+' + pts, h.crit);
-    if (e.kind === 'boss'){ banner('RAKSASA TUMBANG!', 1600); buzz([80, 40, 160]); hudDim(); }
-  }
+  } else killMon(e, h.x, h.y, h.crit);
 }
 function drawPortal(p, x, y, s, t){
   const open = Math.min(1, (t - p.born) / .8) * (p.fade ? Math.max(0, (p.fade - t) / 1.5) : 1);
   if (open <= 0) return;
-  const rx = s * .3 * open, ry = s * .5 * Math.min(1, open * 1.3);
+  const gr = .8 + .4 * (p.grow || 0), hot = Math.max(0, ((p.grow || 0) - .6) / .4);
+  const rx = s * .3 * open * gr, ry = s * .5 * Math.min(1, open * 1.3) * gr;
   X.save(); X.translate(x, y);
   const gl = X.createRadialGradient(0, 0, 0, 0, 0, ry * 1.6);
   gl.addColorStop(0, 'rgba(140,60,255,.45)'); gl.addColorStop(1, 'rgba(140,60,255,0)');
@@ -1800,23 +1915,29 @@ function drawPortal(p, x, y, s, t){
   g.addColorStop(0, '#000'); g.addColorStop(.55, '#1a0530'); g.addColorStop(1, '#8d3bff');
   X.fillStyle = g; X.fill(path);
   X.shadowColor = '#2ee6ff'; X.shadowBlur = 18;
-  X.strokeStyle = p.flash > t ? '#fff' : '#7ff3ff'; X.lineWidth = Math.max(2, s * .02); X.stroke(path);
+  X.strokeStyle = p.flash > t ? '#fff' : hot > 0 ? 'rgb(255,' + Math.round(240 - hot * 170) + ',' + Math.round(255 - hot * 200) + ')' : '#7ff3ff';
+  X.lineWidth = Math.max(2, s * .02) * (1 + hot * (.6 + .4 * Math.sin(t * 14))); X.stroke(path);
   X.shadowBlur = 0;
   X.save(); X.clip(path); X.strokeStyle = 'rgba(190,130,255,.45)'; X.lineWidth = Math.max(1, s * .012);
   for (let i = 0; i < 4; i++){ X.beginPath(); X.ellipse(0, 0, rx * (.3 + i * .18), ry * (.3 + i * .18), t * (1.5 + i * .4) + i, 0, 3.6); X.stroke(); }
   X.restore();
+  if (!p.boss && p.grow > 0){
+    X.strokeStyle = 'rgba(255,' + Math.round(200 - hot * 150) + ',60,.85)'; X.lineWidth = 3;
+    X.beginPath(); X.arc(0, 0, ry + 12, -Math.PI / 2, -Math.PI / 2 + p.grow * 6.283); X.stroke();
+  }
   if (p.hp < p.max){
-    X.fillStyle = 'rgba(0,0,0,.55)'; X.fillRect(-rx, ry + 10, rx * 2, 5);
-    X.fillStyle = '#b46eff'; X.fillRect(-rx, ry + 10, rx * 2 * p.hp / p.max, 5);
+    X.fillStyle = 'rgba(0,0,0,.55)'; X.fillRect(-rx, ry + 18, rx * 2, 5);
+    X.fillStyle = '#b46eff'; X.fillRect(-rx, ry + 18, rx * 2 * p.hp / p.max, 5);
   }
   X.restore();
 }
 function drawMon(m, x, y, s, t){
-  const k = Math.min(1, (t - m.born) / .6), cfg = KIND[m.kind], gl = m.glitch > t;
+  const k = Math.min(1, (t - m.born) / .6), cfg = KIND[m.kind], gl = m.glitch > t, lp = m.lunge ? Math.min(1, (t - m.lunge) / .9) : 0;
   X.save();
-  X.translate(x + (gl ? rnd(-.08, .08) * s : 0), y + Math.sin(t * 2 + m.seed) * s * .04);
+  X.translate(x + (gl ? rnd(-.08, .08) * s : 0) + (lp ? rnd(-.04, .04) * s * lp : 0), y + Math.sin(t * 2 + m.seed) * s * .04);
+  if (lp) X.scale(1 + lp * .25, 1 + lp * .25);
   X.scale(k, k);
-  X.globalAlpha = gl ? rnd(.45, .8) : .96;
+  X.globalAlpha = (gl ? rnd(.45, .8) : .96) * (m.kind === 'kedip' && m.tpYaw && t > m.tp - .3 ? .2 : 1);
   const au = X.createRadialGradient(0, 0, s * .1, 0, 0, s * .8);
   au.addColorStop(0, 'rgba(' + cfg.col + ',.28)'); au.addColorStop(1, 'rgba(' + cfg.col + ',0)');
   X.fillStyle = au; X.beginPath(); X.arc(0, 0, s * .8, 0, 6.283); X.fill();
@@ -1827,9 +1948,9 @@ function drawMon(m, x, y, s, t){
     X.quadraticCurveTo(bx + Math.sin(t * 3 + i + m.seed) * s * .2, s * .45, bx + Math.sin(t * 2 + i * 2) * s * .25, s * .66 + Math.sin(t * 4 + i) * s * .05);
     X.stroke();
   }
-  const N = m.kind === 'boss' ? 22 : 14, body = new Path2D();
+  const N = m.kind === 'boss' || m.kind === 'raksasa' ? 22 : m.kind === 'kedip' ? 10 : 14, body = new Path2D();
   for (let j = 0; j <= N; j++){
-    const a = j / N * 6.283, sp = j % 2 ? 1 : (m.kind === 'kroco' ? 1.38 : 1.18);
+    const a = j / N * 6.283, sp = j % 2 ? 1 : (m.kind === 'kroco' || m.kind === 'serpih' ? 1.38 : m.kind === 'kedip' ? 1.5 : 1.18);
     const r = s * .36 * sp * (1 + .07 * Math.sin(t * 6 + j * 1.3 + m.seed));
     j ? body.lineTo(Math.cos(a) * r, Math.sin(a) * r * 1.1) : body.moveTo(Math.cos(a) * r, Math.sin(a) * r * 1.1);
   }
@@ -1840,6 +1961,11 @@ function drawMon(m, x, y, s, t){
   X.fillStyle = bg; X.fill(body);
   X.strokeStyle = m.flash > t ? '#fff' : 'rgba(' + cfg.col + ',.75)'; X.lineWidth = Math.max(1.5, s * .018); X.stroke(body);
   if (m.flash > t){ X.fillStyle = 'rgba(255,255,255,.55)'; X.fill(body); }
+  if (m.kind === 'belah'){
+    X.strokeStyle = 'rgba(' + cfg.col + ',.9)'; X.lineWidth = Math.max(1.5, s * .02); X.beginPath();
+    for (let j = 0; j <= 6; j++) X.lineTo((j % 2 ? .04 : -.04) * s, (-.38 + j * .13) * s);
+    X.stroke();
+  }
   const mw = s * (m.kind === 'boss' ? .26 : .17), my = s * (m.kind === 'boss' ? .1 : .08), op = .5 + .5 * Math.sin(t * 5 + m.seed);
   X.fillStyle = '#2a0006'; X.beginPath(); X.ellipse(0, my, mw, s * .045 + op * s * .03, 0, 0, 6.283); X.fill();
   X.fillStyle = '#e9e1d6'; X.beginPath();
@@ -1849,11 +1975,25 @@ function drawMon(m, x, y, s, t){
   }
   X.fill();
   const eyeCol = m.charge ? '#ffffff' : 'rgb(' + cfg.col + ')';
-  X.shadowColor = 'rgb(' + cfg.col + ')'; X.shadowBlur = s * (m.charge ? .3 : .12);
-  for (const [ex, ey, er] of EYES[m.kind]){
-    const rr = s * er * (m.charge ? 1.25 : 1), bl = Math.sin(t * .9 + m.seed + ex * 9) > .97 ? .15 : 1;
-    X.fillStyle = eyeCol; X.beginPath(); X.ellipse(ex * s, ey * s, rr, rr * .75 * bl, 0, 0, 6.283); X.fill();
+  EYES[m.kind].forEach(([ex, ey, er], i) => {
+    const boss = m.kind === 'boss', lit = boss && i === m.lit;
+    const rr = s * er * (m.charge || lit ? 1.25 : 1), bl = boss ? (lit ? 1 : .18) : Math.sin(t * .9 + m.seed + ex * 9) > .97 ? .15 : 1;
+    if (!boss || lit){
+      const gw = X.createRadialGradient(ex * s, ey * s, 0, ex * s, ey * s, rr * 2.4);
+      gw.addColorStop(0, lit ? 'rgba(255,245,160,.7)' : 'rgba(' + cfg.col + ',.45)'); gw.addColorStop(1, 'rgba(' + cfg.col + ',0)');
+      X.fillStyle = gw; X.beginPath(); X.arc(ex * s, ey * s, rr * 2.4, 0, 6.283); X.fill();
+    }
+    X.fillStyle = boss ? (lit ? '#fff6a0' : '#4a1c0c') : eyeCol; X.beginPath(); X.ellipse(ex * s, ey * s, rr, rr * .75 * bl, 0, 0, 6.283); X.fill();
     X.fillStyle = '#000'; X.beginPath(); X.ellipse(ex * s, ey * s, rr * .22, rr * .62 * bl, 0, 0, 6.283); X.fill();
+    if (lit){ X.strokeStyle = 'rgba(255,240,120,' + (.55 + .45 * Math.sin(t * 10)) + ')'; X.lineWidth = 2; X.beginPath(); X.arc(ex * s, ey * s, rr * 1.9, 0, 6.283); X.stroke(); }
+  });
+  if (m.kind === 'tameng'){
+    const c = Math.cos(m.sa), sn = Math.sin(m.sa), front = c > .3;
+    X.save(); X.translate(sn * s * .42, 0); X.scale(Math.max(.12, Math.abs(c)), 1);
+    X.fillStyle = 'rgba(120,200,255,' + (front ? .32 : .16) + ')'; X.strokeStyle = 'rgba(170,230,255,' + (front ? .95 : .5) + ')'; X.lineWidth = Math.max(2, s * .025);
+    X.beginPath();
+    for (let j = 0; j < 6; j++){ const a = j / 6 * 6.283 + Math.PI / 6; X.lineTo(Math.cos(a) * s * .5, Math.sin(a) * s * .5); }
+    X.closePath(); X.fill(); X.stroke(); X.restore();
   }
   X.restore();
 }
@@ -1879,13 +2019,26 @@ function radar(W, H){
   X.beginPath(); X.arc(cx, cy, r, 0, 6.283); X.fill(); X.stroke();
   X.fillStyle = 'rgba(255,255,255,.13)'; X.beginPath(); X.moveTo(cx, cy); X.arc(cx, cy, r, -Math.PI / 2 - .5, -Math.PI / 2 + .5); X.closePath(); X.fill();
   const dot = (e, col, sz) => {
-    const rel = wrap(e.yaw - camYaw), rr = r * Math.min(.95, e.dist / 7);
+    const rel = wrap(e.yaw - camYaw), rr = r * Math.min(.95, e.dist / 12);
     X.fillStyle = col; X.beginPath(); X.arc(cx + Math.sin(rel) * rr, cy - Math.cos(rel) * rr, sz, 0, 6.283); X.fill();
   };
   D.portals.forEach(p => dot(p, '#b46eff', 5));
-  D.mons.forEach(m => dot(m, m.kind === 'boss' ? '#ff7a1e' : '#ff3246', m.kind === 'boss' ? 6 : 3.5));
+  D.mons.forEach(m => dot(m, m.kind === 'boss' ? '#ff7a1e' : KIND[m.kind].melee && m.dist <= DANGER ? '#ffffff' : '#ff3246', m.kind === 'boss' || m.kind === 'raksasa' ? 6 : 3.5));
+  D.gems.forEach(g => dot(g, '#9ff4ff', 2.5));
   D.shots.forEach(s => dot(s, '#2ee6ff', 2));
   X.fillStyle = '#fff'; X.beginPath(); X.arc(cx, cy, 2.5, 0, 6.283); X.fill();
+  X.restore();
+}
+function drawGem(g, x, y, s, t){
+  const a = Math.min(1, (8 - (t - g.born)) / 1.5), r = Math.max(10, s * .5);
+  X.save(); X.globalAlpha = Math.max(0, a) * (t - g.born > 6 ? .5 + .5 * Math.sin(t * 18) : 1);
+  X.translate(x, y + Math.sin(t * 3 + g.seed) * r * .2); X.rotate(Math.sin(t * 2 + g.seed) * .4);
+  const gl = X.createRadialGradient(0, 0, 0, 0, 0, r * 2.2);
+  gl.addColorStop(0, 'rgba(150,240,255,.55)'); gl.addColorStop(1, 'rgba(150,240,255,0)');
+  X.fillStyle = gl; X.beginPath(); X.arc(0, 0, r * 2.2, 0, 6.283); X.fill();
+  X.fillStyle = '#bff7ff'; X.strokeStyle = '#ffffff'; X.lineWidth = 1.5;
+  X.beginPath(); X.moveTo(0, -r); X.lineTo(r * .6, 0); X.lineTo(0, r); X.lineTo(-r * .6, 0); X.closePath(); X.fill(); X.stroke();
+  X.fillStyle = 'rgba(60,170,220,.8)'; X.beginPath(); X.moveTo(0, -r); X.lineTo(r * .6, 0); X.lineTo(0, 0); X.closePath(); X.fill();
   X.restore();
 }
 function dimDraw(W, H){
@@ -1894,17 +2047,39 @@ function dimDraw(W, H){
   D.portals.forEach(p => list.push(['p', p, 1.5]));
   D.mons.forEach(m => list.push(['m', m, KIND[m.kind].size]));
   D.shots.forEach(s => list.push(['s', s, .35]));
+  D.gems.forEach(g => list.push(['g', g, .45]));
   list.sort((a, b) => b[1].dist - a[1].dist);
   const off = [];
   for (const [k, e, sz] of list){
     const P = proj(e.yaw, e.pitch, W, H), s = sz * fpx / e.dist;
     const vis = P.depth > .15 && P.x > -s && P.x < W + s && P.y > -s && P.y < H + s;
-    if (!vis){ if (k !== 's') off.push([k, e, P]); continue; }
+    if (!vis){ if (k === 'p' || k === 'm') off.push([k, e, P]); continue; }
     if (k === 'p') drawPortal(e, P.x, P.y, s, t);
-    else if (k === 'm') drawMon(e, P.x, P.y, s, t);
+    else if (k === 'm'){
+      drawMon(e, P.x, P.y, s, t);
+      if (KIND[e.kind].melee && e.dist <= DANGER){
+        const pulse = .5 + .5 * Math.sin(t * (e.lunge ? 22 : 9));
+        bracket({x:P.x - s * .55, y:P.y - s * .6, w:s * 1.1, h:s * 1.2}, 'rgba(255,60,40,' + (.45 + .55 * pulse) + ')', e.lunge ? 4 : 2);
+        if (e.lunge){
+          const lp = Math.min(1, (t - e.lunge) / .9);
+          X.strokeStyle = 'rgba(255,60,40,.9)'; X.lineWidth = 3; X.beginPath(); X.arc(P.x, P.y, s * (1.3 - lp * .7) + 8, 0, 6.283); X.stroke();
+          X.font = '700 26px "Chakra Petch",sans-serif'; X.textAlign = 'center'; X.fillStyle = '#ff3b1f'; X.fillText('!', P.x, P.y - s * .65 - 6); X.textAlign = 'start';
+        }
+      }
+    }
+    else if (k === 'g') drawGem(e, P.x, P.y, s, t);
     else drawShot(e, P.x, P.y, s);
   }
-  off.forEach(([k, e, P]) => edgeArrow(P, W, H, k === 'p' ? '180,110,255' : '255,50,70', e));
+  for (const m of D.mons) if (m.kind === 'kedip' && m.tpYaw){
+    const P = proj(m.tpYaw, m.pitch, W, H), s = KIND.kedip.size * fpx / Math.max(3.6, m.dist - 1.2);
+    if (P.depth > .15){ X.strokeStyle = 'rgba(255,90,230,' + (.4 + .4 * Math.sin(t * 30)) + ')'; X.lineWidth = 2; X.setLineDash([5, 5]); X.beginPath(); X.ellipse(P.x, P.y, s * .4, s * .5, 0, 0, 6.283); X.stroke(); X.setLineDash([]); }
+  }
+  if (D.fog){
+    const g = X.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .22, W / 2, H / 2, Math.max(W, H) * .72);
+    g.addColorStop(0, 'rgba(10,0,24,0)'); g.addColorStop(1, 'rgba(10,0,24,' + D.fog + ')');
+    X.fillStyle = g; X.fillRect(0, 0, W, H);
+  }
+  off.forEach(([k, e, P]) => edgeArrow(P, W, H, k === 'p' ? '180,110,255' : KIND[e.kind].melee && e.dist <= DANGER ? '255,30,20' : '255,50,70', e));
   radar(W, H);
   const f = v => Math.round(v || 0);
   X.save(); X.font = '600 11px "Chakra Petch",sans-serif'; X.fillStyle = 'rgba(255,255,255,.75)'; X.shadowColor = '#000'; X.shadowBlur = 3;
@@ -2100,6 +2275,7 @@ $('bZoom').addEventListener('pointerdown', e => { e.preventDefault(); audio(); s
 $('rot').addEventListener('click', goLand);
 $('bReload').addEventListener('pointerdown', e => { e.preventDefault(); audio(); reload(); });
 $('bShield').addEventListener('pointerdown', e => { e.preventDefault(); shield(); });
+$('bBlast').addEventListener('pointerdown', e => { e.preventDefault(); blast(); });
 $('game').addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
   if ((S.mode === 'dim' || (S.mode === 'bug' && !B.xr)) && !gyro){ drag = {x:e.clientX, y:e.clientY, moved:false}; return; }
@@ -2122,6 +2298,7 @@ addEventListener('keydown', e => {
   else if (e.key >= '1' && e.key <= '4') switchW(+e.key - 1);
   else if (e.key === 'z' || e.key === 'Z') setZoom(!S.zoom);
   else if (e.key === 'e' || e.key === 'E') shield();
+  else if (e.key === 'b' || e.key === 'B') blast();
   else if (!gyro && e.key === 'ArrowLeft') vyaw += 8;
   else if (!gyro && e.key === 'ArrowRight') vyaw -= 8;
   else if (!gyro && e.key === 'ArrowUp') vpitch = Math.min(60, vpitch + 5);
