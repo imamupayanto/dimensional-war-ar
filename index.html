@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1013">
 <title>Dimensional War AR</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -15,6 +16,10 @@ html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 'Chakr
 #cam,#fx{position:fixed;inset:0;width:100%;height:100%;display:none}
 #cam{object-fit:cover;background:#000;transition:transform .18s}
 #fx{pointer-events:none;z-index:2}
+#vm{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none}
+body.playing.vm3 #vm{display:block}
+body.zoom #vm{visibility:hidden}
+body.vm3 #gun{display:none!important}
 body.playing #cam,body.playing #fx{display:block}
 .screen{position:fixed;inset:0;display:none;z-index:5;overflow:auto}
 .screen.on{display:flex}
@@ -23,6 +28,7 @@ body.playing #cam,body.playing #fx{display:block}
 <body>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="fx"></canvas>
+<canvas id="vm"></canvas>
 <div id="hurt"></div>
 <div id="shfx"></div>
 
@@ -68,22 +74,21 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
     <h1>DIMENSIONAL<br><span>WAR AR</span>
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="50" r="28"/><path d="M50 6v22M50 72v22M6 50h22M72 50h22"/><circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/></svg>
     </h1>
-    <p class="sub">Perang laser AR pakai kamera HP: duel lawan temanmu, atau tutup retakan dimensi dan basmi monsternya. Main dengan HP mendatar.</p>
-    <p id="sens" class="sub" style="font-size:12px">Versi 5 · Sensor gerak: belum terbaca</p>
+    <p class="sub">Perang laser AR pakai kamera HP: tutup retakan dimensi dan basmi monsternya, atau latih bidikanmu. Main dengan HP mendatar.</p>
+    <p id="sens" class="sub" style="font-size:12px">Versi 6 · Sensor gerak: belum terbaca</p>
   </div><div class="col">
     <label for="name">Nama kamu<input id="name" maxlength="12" placeholder="Pemain" autocomplete="nickname"></label>
+    <div id="multi" style="display:none">
     <button id="bCreate" class="btn pri">Buat room</button>
     <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" aria-label="Kode room"><button id="bJoin" class="btn">Gabung</button></div>
+    </div>
     <button id="bDim" class="btn dim">Retakan Dimensi<small>Solo: tutup portal, lawan monster</small></button>
     <button id="bSolo" class="btn ghost">Latihan bidik orang (60 detik)</button>
     <p id="mStat" class="stat" role="status"></p>
     <details class="how"><summary>Cara main</summary><ol>
-      <li>Dua pemain membuka halaman ini di HP masing-masing, sebaiknya di Wi-Fi yang sama.</li>
-      <li>Satu pemain menekan <b>Buat room</b>, pemain lain memasukkan kode 4 angkanya.</li>
-      <li>Arahkan crosshair ke badan lawan sampai kotaknya merah, lalu tembak. Tembakan ke kepala lebih sakit.</li>
       <li>Pegang HP mendatar. Pojok kanan: TEMBAK dan Isi ulang. Pojok kiri: Perisai dan Ganti senjata.</li>
       <li>4 senjata: Pistol seimbang, SMG cepat tapi lemah (tahan TEMBAK), Shotgun sakit dari dekat, Sniper sangat sakit tapi lambat (tombol Zoom).</li>
-      <li>Perisai menahan tembakan 3 detik, jeda 15 detik, tapi kamu tidak bisa menembak saat perisai aktif.</li>
+      <li>Perisai menahan bola energi, jeda 12 detik, tapi kamu tidak bisa menembak saat perisai aktif.</li>
       <li>Retakan Dimensi: pegang HP tegak lalu putar badan untuk mencari portal (lihat radar di kiri bawah). Tembak portal sampai tertutup, habisi monster sebelum mendekat, dan tangkis bola energi dengan perisai. Tembakan ke mata memberi kerusakan kritis.</li>
       <li>Latihan bidik: bidik teman atau foto orang, kumpulkan skor dalam 60 detik.</li>
       <li>Main di ruangan yang aman. Jangan berlari di tangga.</li>
@@ -257,12 +262,17 @@ body.dim #game{touch-action:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const V = $('cam'), C = $('fx'), X = C.getContext('2d');
 const PFX = 'ldar-imu-', MAXHP = 100, MAG = 8, SOLO_MS = 60000;
+// Mode Duel (multiplayer) disimpan tapi dimatikan. Ubah MULTI ke true untuk memunculkannya lagi.
+const MULTI = false;
+if (MULTI){
+  const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; document.head.appendChild(sc);
+  $('multi').style.display = 'contents';
+}
 /* ---------- Senjata ---------- */
 // d = kerusakan badan, hd = kepala (Duel/Latihan), dim = kerusakan ke monster, rate = jeda antar tembakan (ms), rel = lama isi ulang (ms)
 const WPN = [
@@ -358,10 +368,232 @@ addEventListener('deviceorientation', e => onOri(e, 'rel'));
 addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 setInterval(() => {
   const el = document.getElementById('sens'); if (!el || !el.offsetParent) return;
-  el.textContent = 'Versi 5 · Sensor gerak: ' + (gyro
+  el.textContent = 'Versi 6 · Sensor gerak: ' + (gyro
     ? (gyroSrc === 'abs' ? 'kompas' : 'giroskop') + ' α' + Math.round(ori.a) + ' β' + Math.round(ori.b) + ' γ' + Math.round(ori.g)
     : oriSeen ? (navigator.brave ? 'diblokir Brave, coba Chrome' : 'ada tapi kosong (cek izin Sensor gerak)') : 'belum terbaca');
 }, 400);
+
+/*VM-START*/
+// Senjata 3D (Three.js) di atas kamera: model buatan sendiri, low-poly, dipegang tangan bersarung.
+function buildVM(T, RBox){
+  const ACC = [0x2ee6ff, 0xffd23f, 0xff6a2b, 0xb46eff];
+  const mat = {
+    metal: new T.MeshStandardMaterial({color:0x3a4047, metalness:.75, roughness:.32}),
+    dark: new T.MeshStandardMaterial({color:0x16191c, metalness:.5, roughness:.5}),
+    poly: new T.MeshStandardMaterial({color:0x24282c, metalness:.08, roughness:.78}),
+    tan: new T.MeshStandardMaterial({color:0x6b5d48, metalness:.05, roughness:.85}),
+    glove: new T.MeshStandardMaterial({color:0x1e2124, metalness:0, roughness:.92}),
+    pad: new T.MeshStandardMaterial({color:0x34393e, metalness:0, roughness:.8}),
+    sleeve: new T.MeshStandardMaterial({color:0x2f3d47, metalness:0, roughness:.95}),
+    shell: new T.MeshStandardMaterial({color:0xa3221b, metalness:.2, roughness:.6}),
+    brass: new T.MeshStandardMaterial({color:0xc9a24a, metalness:.9, roughness:.3})
+  };
+  const acc = c => new T.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:1.8, roughness:.4});
+  const glass = new T.MeshStandardMaterial({color:0x2a0a50, emissive:0x9b5cff, emissiveIntensity:.9, metalness:.9, roughness:.08});
+  function box(p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0, r){
+    const rad = Math.min(r == null ? .004 : r, w / 2.01, h / 2.01, d / 2.01);
+    const g = rad > .0005 ? new RBox(w, h, d, 2, rad) : new T.BoxGeometry(w, h, d);
+    const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o;
+  }
+  function cyl(p, r1, r2, len, m, x, y, z, axis = 'z', seg = 14){
+    const o = new T.Mesh(new T.CylinderGeometry(r1, r2, len, seg), m);
+    if (axis === 'z') o.rotation.x = -Math.PI / 2; else if (axis === 'x') o.rotation.z = Math.PI / 2;
+    o.position.set(x, y, z); p.add(o); return o;
+  }
+  const V3 = (x, y, z) => new T.Vector3(x, y, z);
+  function limb(p, a, b, r1, r2, m){
+    const d = b.clone().sub(a), o = new T.Mesh(new T.CylinderGeometry(r2, r1, d.length(), 12), m);
+    o.position.copy(a).add(b).multiplyScalar(.5);
+    o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); p.add(o); return o;
+  }
+  // tangan kanan memegang grip (origin = atas grip), tilt = kemiringan grip
+  function rightHand(p, gz, tilt){
+    const h = new T.Group(); h.position.set(0, 0, gz); h.rotation.x = tilt; p.add(h);
+    box(h, .016, .085, .058, mat.glove, .023, -.05, .006, 0, 0, 0, .007);          // telapak di sisi kanan
+    for (let i = 0; i < 3; i++){
+      box(h, .046, .017, .02, mat.glove, -.001, -.04 - i * .021, -.028, 0, 0, 0, .007); // jari melingkar di depan grip
+      box(h, .012, .016, .03, mat.pad, -.022, -.04 - i * .021, -.012, 0, 0, 0, .005);   // ujung jari di sisi kiri
+    }
+    box(h, .012, .014, .05, mat.glove, -.021, -.004, -.03, .12, 0, 0, .006);          // jempol
+    box(h, .011, .011, .036, mat.glove, -.014, -.016, -.052, 0, .15, 0, .005);         // telunjuk di pelatuk
+    box(h, .05, .06, .06, mat.glove, .012, -.07, .045, 0, 0, 0, .012);               // punggung tangan
+    cyl(h, .03, .03, .03, mat.pad, .015, -.095, .07, 'z');                            // manset
+    limb(p, V3(.018, -.08, gz + .07), V3(.2, -.42, gz + .5), .032, .042, mat.sleeve);  // lengan kanan
+  }
+  // tangan kiri menopang laras (fz = posisi z tangan)
+  function leftHand(p, fz, fy){
+    const h = new T.Group(); h.position.set(0, fy, fz); p.add(h);
+    box(h, .05, .02, .07, mat.glove, -.006, -.028, 0, 0, 0, 0, .008);
+    for (let i = 0; i < 4; i++) box(h, .014, .03, .014, mat.glove, .024, -.01, -.024 + i * .016, 0, 0, .25, .005);
+    box(h, .014, .03, .05, mat.glove, -.03, -.008, .01, 0, 0, -.3, .006);
+    limb(p, V3(-.03, fy - .04, fz + .02), V3(-.3, fy - .42, fz + .4), .03, .04, mat.sleeve);
+  }
+  function muzzleAt(p, x, y, z){ const m = new T.Object3D(); m.position.set(x, y, z); p.add(m); return m; }
+
+  const W = [];
+  // 0 Pistol
+  { const g = new T.Group(), a = acc(ACC[0]);
+    box(g, .032, .036, .19, mat.metal, 0, .032, -.075, 0, 0, 0, .005);
+    for (let i = 0; i < 5; i++) box(g, .034, .028, .003, mat.dark, 0, .032, .004 - i * .007, 0, 0, 0, 0);
+    box(g, .002, .006, .11, a, -.0165, .03, -.085, 0, 0, 0, 0); box(g, .002, .006, .11, a, .0165, .03, -.085, 0, 0, 0, 0);
+    box(g, .03, .022, .17, mat.poly, 0, .004, -.07);
+    cyl(g, .007, .007, .02, mat.dark, 0, .036, -.172, 'z');
+    box(g, .008, .006, .045, mat.poly, 0, -.022, -.038, 0, 0, 0, .002); box(g, .008, .022, .006, mat.poly, 0, -.012, -.06, 0, 0, 0, .002);
+    box(g, .005, .014, .004, mat.dark, 0, -.01, -.035, .3, 0, 0, 0);
+    box(g, .006, .009, .008, mat.dark, 0, .054, -.158); box(g, .024, .009, .008, mat.dark, 0, .054, .008);
+    box(g, .03, .1, .046, mat.poly, 0, -.055, .006, -.28, 0, 0, .006);
+    const mag = box(g, .024, .02, .036, mat.dark, 0, -.108, .022, -.28, 0, 0, .003);
+    rightHand(g, .006, -.28);
+    // tangan kiri menangkup tangan kanan (pegangan dua tangan)
+    box(g, .05, .07, .05, mat.glove, -.035, -.06, .018, -.28, .25, 0, .012);
+    limb(g, V3(-.04, -.09, .03), V3(-.34, -.42, .42), .03, .04, mat.sleeve);
+    W.push({b:[.105, -.095, -.235], g, mz:muzzleAt(g, 0, .036, -.186), mag, magY:mag.position.y, len:.19, flash:.8, kz:.05, kr:.22});
+  }
+  // 1 SMG
+  { const g = new T.Group(), a = acc(ACC[1]);
+    box(g, .04, .055, .26, mat.metal, 0, .028, -.095, 0, 0, 0, .006);
+    box(g, .022, .01, .2, mat.dark, 0, .06, -.1, 0, 0, 0, .002);
+    for (let i = 0; i < 9; i++) box(g, .026, .005, .008, mat.dark, 0, .067, -.18 + i * .02, 0, 0, 0, 0);
+    cyl(g, .017, .017, .11, mat.dark, 0, .032, -.28, 'z', 16);
+    for (let i = 0; i < 4; i++) cyl(g, .0175, .0175, .004, mat.poly, 0, .032, -.24 - i * .022, 'z', 16);
+    box(g, .046, .042, .1, mat.poly, 0, .02, -.175, 0, 0, 0, .008);
+    box(g, .002, .008, .18, a, -.0205, .04, -.085, 0, 0, 0, 0); box(g, .002, .008, .18, a, .0205, .04, -.085, 0, 0, 0, 0);
+    box(g, .014, .02, .014, mat.dark, 0, .074, -.02, 0, 0, 0, .002); box(g, .014, .016, .014, mat.dark, 0, .072, -.19, 0, 0, 0, .002);
+    const mag = box(g, .024, .13, .04, mat.dark, 0, -.062, -.115, .12, 0, 0, .004);
+    box(g, .025, .008, .041, a, 0, -.1, -.11, .12, 0, 0, 0);
+    box(g, .008, .006, .045, mat.poly, 0, -.008, -.04); 
+    box(g, .03, .09, .042, mat.poly, 0, -.045, .012, -.28, 0, 0, .006);
+    box(g, .028, .045, .12, mat.poly, 0, .022, .1, 0, 0, 0, .008); box(g, .03, .06, .02, mat.dark, 0, .012, .165, 0, 0, 0, .006);
+    rightHand(g, .012, -.28); leftHand(g, -.175, -.002);
+    W.push({b:[.14, -.118, -.29], g, mz:muzzleAt(g, 0, .032, -.338), mag, magY:mag.position.y, len:.34, flash:.65, kz:.025, kr:.06});
+  }
+  // 2 Shotgun
+  { const g = new T.Group(), a = acc(ACC[2]);
+    cyl(g, .015, .015, .5, mat.metal, 0, .042, -.31, 'z', 16);
+    cyl(g, .012, .012, .42, mat.dark, 0, .012, -.27, 'z', 14);
+    box(g, .004, .004, .42, a, 0, .058, -.31, 0, 0, 0, 0);
+    const pump = new T.Group(); g.add(pump);
+    box(pump, .042, .036, .14, mat.tan, 0, .014, -.23, 0, 0, 0, .01);
+    for (let i = 0; i < 6; i++) box(pump, .044, .03, .006, mat.dark, 0, .014, -.285 + i * .022, 0, 0, 0, .002);
+    box(g, .046, .068, .17, mat.metal, 0, .03, -.045, 0, 0, 0, .008);
+    box(g, .003, .01, .12, a, -.0235, .035, -.045, 0, 0, 0, 0); box(g, .003, .01, .12, a, .0235, .035, -.045, 0, 0, 0, 0);
+    for (let i = 0; i < 3; i++) cyl(g, .0075, .0075, .032, mat.shell, -.027, .03, -.09 + i * .018, 'y', 10);
+    box(g, .008, .006, .045, mat.poly, 0, -.01, -.005);
+    box(g, .032, .09, .044, mat.tan, 0, -.04, .045, -.35, 0, 0, .008);
+    box(g, .036, .065, .2, mat.tan, 0, .01, .16, .08, 0, 0, .012);
+    box(g, .008, .012, .008, mat.dark, 0, .064, -.55);
+    rightHand(g, .045, -.35); leftHand(g, -.23, -.006);
+    W.push({b:[.15, -.125, -.3], g, mz:muzzleAt(g, 0, .042, -.565), pump, len:.56, flash:1.4, kz:.09, kr:.32});
+  }
+  // 3 Sniper
+  { const g = new T.Group(), a = acc(ACC[3]);
+    cyl(g, .009, .012, .5, mat.metal, 0, .036, -.45, 'z', 14);
+    box(g, .03, .024, .055, mat.dark, 0, .036, -.72, 0, 0, 0, .004);
+    for (let i = 0; i < 3; i++) box(g, .032, .006, .008, mat.poly, 0, .036, -.705 - i * .014, 0, 0, 0, 0);
+    box(g, .044, .046, .26, mat.poly, 0, .03, -.23, 0, 0, 0, .008);
+    for (let i = 0; i < 4; i++) box(g, .046, .006, .03, mat.dark, 0, .04, -.3 + i * .05, 0, 0, 0, .002);
+    box(g, .002, .008, .2, a, -.0225, .02, -.23, 0, 0, 0, 0); box(g, .002, .008, .2, a, .0225, .02, -.23, 0, 0, 0, 0);
+    box(g, .042, .056, .21, mat.metal, 0, .034, -.02, 0, 0, 0, .006);
+    cyl(g, .018, .018, .26, mat.dark, 0, .098, -.07, 'z', 18);
+    cyl(g, .028, .018, .06, mat.dark, 0, .098, -.22, 'z', 18);
+    cyl(g, .019, .024, .04, mat.dark, 0, .098, .08, 'z', 18);
+    cyl(g, .025, .025, .003, glass, 0, .098, -.252, 'z', 18);
+    cyl(g, .011, .011, .026, mat.dark, 0, .122, -.07, 'y', 12); cyl(g, .011, .011, .026, mat.dark, .024, .098, -.07, 'x', 12);
+    box(g, .0025, .006, .2, a, -.0185, .102, -.07, 0, 0, 0, 0);
+    box(g, .012, .032, .014, mat.dark, 0, .07, -.14); box(g, .012, .032, .014, mat.dark, 0, .07, .02);
+    cyl(g, .005, .005, .045, mat.metal, .035, .045, .05, 'x', 8);
+    const knob = new T.Mesh(new T.SphereGeometry(.009, 10, 8), mat.dark); knob.position.set(.058, .045, .05); g.add(knob);
+    const mag = box(g, .03, .06, .05, mat.dark, 0, -.012, -.06, 0, 0, 0, .004);
+    box(g, .008, .006, .045, mat.poly, 0, -.006, .02);
+    box(g, .03, .09, .042, mat.poly, 0, -.045, .072, -.3, 0, 0, .006);
+    box(g, .036, .075, .24, mat.poly, 0, .012, .23, 0, 0, 0, .012); box(g, .03, .02, .12, mat.pad, 0, .056, .22, 0, 0, 0, .006);
+    rightHand(g, .072, -.3); leftHand(g, -.26, -.002);
+    W.push({b:[.15, -.122, -.3], g, mz:muzzleAt(g, 0, .036, -.75), mag, magY:mag.position.y, len:.75, flash:1.1, kz:.1, kr:.18});
+  }
+  // kilatan moncong
+  const fl = new T.Group(), flMat = new T.MeshBasicMaterial({color:0xffe9b0, transparent:true, opacity:1, blending:T.AdditiveBlending, depthWrite:false, side:T.DoubleSide});
+  const flCol = new T.MeshBasicMaterial({color:0xff9a3c, transparent:true, opacity:.9, blending:T.AdditiveBlending, depthWrite:false, side:T.DoubleSide});
+  for (let i = 0; i < 3; i++){
+    const pl = new T.Mesh(new T.PlaneGeometry(.05, .16), i ? flCol : flMat); pl.rotation.set(Math.PI / 2, 0, i * Math.PI / 3); pl.position.z = -.06; fl.add(pl);
+    const st = new T.Mesh(new T.PlaneGeometry(.11, .022), flCol); st.rotation.z = i * Math.PI / 3; fl.add(st);
+  }
+  const core = new T.Mesh(new T.SphereGeometry(.014, 10, 8), flMat); fl.add(core);
+  fl.visible = false;
+  const light = new T.PointLight(0xffb060, 0, .8, 2);
+
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(55, 16 / 9, .01, 10);
+  scene.add(new T.HemisphereLight(0xdfe8ff, 0x1c2024, 1.6));
+  const sun = new T.DirectionalLight(0xffffff, 2.6); sun.position.set(-1, 2, 1.2); scene.add(sun);
+  const rim = new T.DirectionalLight(0x9fd8ff, 1.2); rim.position.set(1.5, .4, -1); scene.add(rim);
+  const holder = new T.Group(); scene.add(holder);
+  const BASE = {ry:.12, rx:.03, rz:-.04};
+  let cur = 0, rec = 0, recT = -9, relS = 0, relD = 0, swS = -9, swX = 0, swY = 0, flT = -9;
+  function set(i){
+    holder.remove(W[cur].g); cur = i; holder.add(W[cur].g);
+    W[cur].mz.add(fl); W[cur].mz.add(light);
+    if (W[cur].mag) W[cur].mag.position.y = W[cur].magY;
+  }
+  holder.add(W[0].g); W[0].mz.add(fl); W[0].mz.add(light);
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function update(now, dt, look){
+    const w = W[cur], t = now / 1000;
+    rec *= Math.exp(-dt * (cur === 1 ? 22 : 11));
+    swX = (swX + look.dx) * Math.exp(-dt * 7); swY = (swY + look.dy) * Math.exp(-dt * 7);
+    let x = w.b[0] + Math.sin(t * 1.4) * .0025 + Math.max(-.03, Math.min(.03, swX)),
+        y = w.b[1] + Math.sin(t * 2.8) * .0022 + Math.max(-.025, Math.min(.025, swY)),
+        z = w.b[2] + rec * w.kz, rx = BASE.rx + rec * w.kr, ry = BASE.ry - Math.max(-.08, Math.min(.08, swX * 2)), rz = BASE.rz;
+    if (relD){
+      const p = (now - relS) / relD;
+      if (p >= 1) relD = 0;
+      else {
+        const e = Math.sin(Math.PI * Math.min(1, p)) ;
+        rz += e * .55; rx += e * .22; y -= e * .05; x -= e * .02;
+        if (w.mag) w.mag.position.y = w.magY - .22 * (p < .5 ? ss(.12, .35, p) : 1 - ss(.55, .82, p));
+        if (w.pump) w.pump.position.z = .04 * Math.sin(Math.PI * ss(.3, .75, p)) * Math.sin(t * 18) ** 2;
+      }
+    }
+    if (w.pump && !relD){ const k = (now - recT) / 1000; w.pump.position.z = k > .15 && k < .6 ? .05 * Math.sin(Math.PI * (k - .15) / .45) : 0; }
+    const sp = (now - swS) / 460;
+    if (sp >= 0 && sp < 1){ const d = Math.sin(Math.PI * sp); y -= d * .32; rx -= d * .7; }
+    holder.position.set(x, y, z); holder.rotation.set(rx, ry, rz);
+    const fk = now - flT;
+    fl.visible = fk < 55; light.intensity = fk < 70 ? 6 * w.flash : 0;
+  }
+  function kick(){
+    const w = W[cur]; rec = Math.min(1.3, rec + (cur === 1 ? .55 : 1)); recT = flT = performance.now();
+    fl.scale.setScalar(w.flash * (.85 + Math.random() * .3)); fl.rotation.z = Math.random() * Math.PI;
+  }
+  function reload(ms){ relS = performance.now(); relD = ms; }
+  function swap(){ swS = performance.now(); relD = 0; }
+  const tmp = new T.Vector3();
+  function muzzle(Wd, Hd){
+    holder.updateMatrixWorld(true); W[cur].mz.getWorldPosition(tmp); tmp.project(cam);
+    return {x:(tmp.x + 1) / 2 * Wd, y:(1 - tmp.y) / 2 * Hd};
+  }
+  return {scene, cam, set, update, kick, reload, swap, muzzle, holder, W};
+}
+/*VM-END*/
+
+let VM = null, vmR = null, vmLast = 0, lookPrev = null;
+function initVM(T, RBox, RoomEnv){
+  const r = new T.WebGLRenderer({canvas:$('vm'), alpha:true, antialias:true, powerPreference:'low-power'});
+  r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); r.setClearColor(0x000000, 0);
+  const vm = buildVM(T, RBox);
+  try { const pm = new T.PMREMGenerator(r); vm.scene.environment = pm.fromScene(new RoomEnv(), .04).texture; vm.scene.environmentIntensity = .6; pm.dispose(); } catch(e){}
+  const rs = () => { r.setSize(innerWidth, innerHeight, false); vm.cam.aspect = innerWidth / innerHeight; vm.cam.updateProjectionMatrix(); };
+  addEventListener('resize', rs); rs();
+  vm.set(S.w); vmR = r; VM = vm; document.body.classList.add('vm3');
+}
+Promise.all([import('three'), import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/environments/RoomEnvironment.js')])
+  .then(([T, a, b]) => initVM(T, a.RoundedBoxGeometry, b.RoomEnvironment))
+  .catch(e => console.warn('Senjata 3D gagal dimuat, pakai gambar 2D', e));
+function lookDelta(){
+  const yaw = gyro ? ori.a : vyaw;
+  let dx = 0;
+  if (lookPrev != null){ const d = ((yaw - lookPrev + 540) % 360) - 180; if (Math.abs(d) < 30) dx = d * .0012; }
+  lookPrev = yaw;
+  return {dx, dy:0};
+}
 
 /* ---------- UI helpers ---------- */
 function show(id){
@@ -542,6 +774,10 @@ function frame(){
   const W = innerWidth, H = innerHeight, now = performance.now();
   X.clearRect(0, 0, W, H);
   if (held && S.run && WPN[S.w].auto) fire();
+  if (VM && !S.zoom){
+    const vdt = Math.min(.05, (now - (vmLast || now)) / 1000); vmLast = now;
+    VM.update(now, vdt, lookDelta()); vmR.render(VM.scene, VM.cam);
+  }
 
   const dim = S.mode === 'dim', wide = WPN[S.w].wide;
   const lock = dim ? null : findLock(wide);
@@ -623,6 +859,7 @@ function ammoUI(){
 function drawGun(){
   const w = WPN[S.w], b = document.body;
   $('gunK').innerHTML = GUNS[S.w];
+  if (VM) VM.set(S.w);
   $('gunK').style.setProperty('--kd', w.kd + 's');
   $('gunK').style.setProperty('--kx', w.k[0] + 'px'); $('gunK').style.setProperty('--ky', w.k[1] + 'px'); $('gunK').style.setProperty('--kr', w.k[2] + 'deg');
   WPN.forEach((_, i) => b.classList.toggle('wp' + i, i === S.w));
@@ -636,12 +873,14 @@ function setZoom(on){
   S.zoom = on; document.body.classList.toggle('zoom', on); sfx.zoom();
 }
 function muzzle(){
+  if (VM && !S.zoom) return VM.muzzle(innerWidth, innerHeight);
   const el = !S.zoom && document.querySelector('#gunK .mz');
   if (!el) return {x:innerWidth / 2, y:innerHeight + 10};
   const r = el.getBoundingClientRect();
   return {x:r.left + r.width / 2, y:r.top + r.height / 2};
 }
 function gunKick(){
+  if (VM){ VM.kick(); return; }
   const g = $('gunK'); g.classList.remove('kick'); void g.offsetWidth; g.classList.add('kick');
 }
 function switchW(i){
@@ -652,7 +891,7 @@ function switchW(i){
   clearTimeout(relT); S.rel = false; $('bReload').classList.remove('busy');
   setZoom(false);
   S.am[S.w] = S.ammo; S.swap = true; held = false;
-  sfx.swap(); buzz(15);
+  sfx.swap(); buzz(15); if (VM) VM.swap();
   const g = $('gunR'); g.classList.remove('rel', 'sw'); void g.offsetWidth; g.classList.add('sw');
   setTimeout(() => {
     S.w = i; S.ammo = S.am[i]; S.mag = WPN[i].mag; drawGun(); hud(); sendState();
@@ -756,7 +995,7 @@ function fire(){
 function reload(){
   if (S.rel || S.swap || S.ammo === S.mag || !S.run) return;
   const w = WPN[S.w], wi = S.w;
-  S.rel = true; held = false; setZoom(false); sfx.reload();
+  S.rel = true; held = false; setZoom(false); sfx.reload(); if (VM) VM.reload(w.rel);
   const b = $('bReload'), g = $('gunR');
   b.style.setProperty('--rt', w.rel / 1000 + 's'); g.style.setProperty('--rt', w.rel / 1000 + 's');
   b.classList.remove('busy'); void b.offsetWidth; b.classList.add('busy');
