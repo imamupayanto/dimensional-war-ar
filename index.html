@@ -64,7 +64,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
     <button id="bDim" class="btn dim">Retakan Dimensi<small>Solo: tutup portal, lawan monster</small></button>
     <button id="bSolo" class="btn ghost">Latihan bidik orang (60 detik)</button>
     <p id="mStat" class="stat" role="status"></p>
-    <p id="sens" class="sub" style="font-size:12px">Versi 3 · Sensor gerak: belum terbaca</p>
+    <p id="sens" class="sub" style="font-size:12px">Versi 4 · Sensor gerak: belum terbaca</p>
     <details class="how"><summary>Cara main</summary><ol>
       <li>Dua pemain membuka halaman ini di HP masing-masing, sebaiknya di Wi-Fi yang sama.</li>
       <li>Satu pemain menekan <b>Buat room</b>, pemain lain memasukkan kode 4 angkanya.</li>
@@ -212,9 +212,9 @@ addEventListener('deviceorientation', e => onOri(e, 'rel'));
 addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 setInterval(() => {
   const el = document.getElementById('sens'); if (!el || !el.offsetParent) return;
-  el.textContent = 'Versi 3 · Sensor gerak: ' + (gyro
+  el.textContent = 'Versi 4 · Sensor gerak: ' + (gyro
     ? (gyroSrc === 'abs' ? 'kompas' : 'giroskop') + ' α' + Math.round(ori.a) + ' β' + Math.round(ori.b) + ' γ' + Math.round(ori.g)
-    : oriSeen ? 'ada tapi kosong (cek izin Sensor gerak)' : 'belum terbaca');
+    : oriSeen ? (navigator.brave ? 'diblokir Brave, coba Chrome' : 'ada tapi kosong (cek izin Sensor gerak)') : 'belum terbaca');
 }, 400);
 
 /* ---------- UI helpers ---------- */
@@ -501,7 +501,7 @@ function begin(){
     if (S.mode === 'dim'){
       startWave(1);
       if (!gyro) banner(oriSeen
-        ? 'Sensor gerak tidak mengirim data<small>Geser layar untuk menoleh. Cek Chrome: ⋮ → Setelan → Setelan situs → Sensor gerak → Izinkan, lalu muat ulang</small>'
+        ? (navigator.brave ? 'Brave memblokir sensor gerak<small>Geser layar untuk menoleh, atau buka di Chrome. Di Brave: matikan Shields untuk situs ini dan izinkan Sensor gerak di Setelan situs</small>' : 'Sensor gerak tidak mengirim data<small>Geser layar untuk menoleh. Cek Chrome: ⋮ → Setelan → Setelan situs → Sensor gerak → Izinkan, lalu muat ulang</small>')
         : 'Sensor gerak tidak terbaca<small>Geser layar untuk menoleh. Chrome: ketuk ikon di kiri alamat web → Izin → Sensor gerak → Izinkan, lalu muat ulang</small>', 4500);
     }
   }, 3000));
