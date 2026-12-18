@@ -141,6 +141,7 @@ body.shielded #shfx{display:block}
 body.shielded #bShield{border-color:var(--c);color:var(--c)}
 body.solo .en,body.solo #bShield,body.solo .score em,body.solo #sEn,body.dim .score em,body.dim #sEn{visibility:hidden}
 body.dim .en .bar i{background:#ff7a1e}
+body.dim #game{touch-action:none}
 </style>
 <section id="game" class="screen">
   <div class="top">
@@ -197,8 +198,17 @@ const S = {mode:'duel', host:false, name:'Pemain', en:'Lawan', hp:MAXHP, ehp:MAX
   sh:false, esh:false, shReady:0, alive:true, inv:0, run:false, target:3, shots:0, hits:0, heads:0, pts:0, end:0, againMe:false, againEn:false, mag:MAG, cd:15000};
 const D = {wave:0, time:0, portals:[], mons:[], shots:[], queue:[], kills:0, closed:0, between:false, nextWave:0, last:0};
 const ori = {a:0, b:90, g:0};
-let gyro = false, vyaw = 0, vpitch = 0;
-addEventListener('deviceorientation', e => { if (e.alpha == null) return; gyro = true; ori.a = e.alpha; ori.b = e.beta; ori.g = e.gamma; });
+let gyro = false, gyroSrc = '', oriSeen = false, relOK = false, vyaw = 0, vpitch = 0, drag = null;
+// Sensor arah HP: pakai giroskop (relatif); kalau HP tidak punya giroskop, pakai kompas (absolut); kalau dua-duanya tidak ada, geser layar.
+function onOri(e, src){
+  oriSeen = true;
+  if (e.alpha == null || e.beta == null) return;
+  if (src === 'abs' && relOK) return;
+  if (src === 'rel') relOK = true;
+  gyro = true; gyroSrc = src; ori.a = e.alpha; ori.b = e.beta; ori.g = e.gamma || 0;
+}
+addEventListener('deviceorientation', e => onOri(e, 'rel'));
+addEventListener('deviceorientationabsolute', e => onOri(e, 'abs'));
 
 /* ---------- UI helpers ---------- */
 function show(id){
@@ -483,7 +493,9 @@ function begin(){
     if (S.mode === 'solo') S.end = Date.now() + SOLO_MS;
     if (S.mode === 'dim'){
       startWave(1);
-      if (!gyro) banner('Giroskop tidak terdeteksi<small>Di komputer: pakai tombol panah untuk menoleh</small>', 2500);
+      if (!gyro) banner(oriSeen
+        ? 'HP ini tidak punya giroskop<small>Geser layar untuk menoleh, tombol TEMBAK untuk menembak</small>'
+        : 'Sensor gerak tidak terbaca<small>Geser layar untuk menoleh. Chrome: ketuk ikon di kiri alamat web → Izin → Sensor gerak → Izinkan, lalu muat ulang</small>', 4500);
     }
   }, 3000));
 }
@@ -889,6 +901,11 @@ function dimDraw(W, H){
   }
   off.forEach(([k, e, P]) => edgeArrow(P, W, H, k === 'p' ? '180,110,255' : '255,50,70', e));
   radar(W, H);
+  const f = v => Math.round(v || 0);
+  X.save(); X.font = '600 11px "Chakra Petch",sans-serif'; X.fillStyle = 'rgba(255,255,255,.75)'; X.shadowColor = '#000'; X.shadowBlur = 3;
+  X.fillText((gyro ? (gyroSrc === 'abs' ? 'Sensor: kompas' : 'Sensor: giroskop') + ' α' + f(ori.a) + ' β' + f(ori.b) + ' γ' + f(ori.g)
+    : (oriSeen ? 'Tanpa giroskop' : 'Sensor gerak mati') + ': geser layar'), 14, H - 160);
+  X.restore();
 }
 function finishDim(){
   if (!S.run) return;
@@ -1065,7 +1082,20 @@ const fireDown = e => { e.preventDefault(); fire(); };
 $('bFire').addEventListener('pointerdown', fireDown);
 $('bReload').addEventListener('pointerdown', e => { e.preventDefault(); audio(); reload(); });
 $('bShield').addEventListener('pointerdown', e => { e.preventDefault(); shield(); });
-$('game').addEventListener('pointerdown', e => { if (!e.target.closest('button')) fire(); });
+$('game').addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  if (S.mode === 'dim' && !gyro){ drag = {x:e.clientX, y:e.clientY, moved:false}; return; }
+  fire();
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+  vyaw += dx * .25; vpitch = Math.max(-60, Math.min(60, vpitch + dy * .2));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+addEventListener('pointerup', () => { if (drag && !drag.moved) fire(); drag = null; });
+addEventListener('pointercancel', () => { drag = null; });
 addEventListener('keydown', e => {
   if (!document.body.classList.contains('playing')) return;
   if (e.code === 'Space'){ e.preventDefault(); fire(); }
